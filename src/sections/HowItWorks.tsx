@@ -1,5 +1,5 @@
 import { useSite } from '../lib/store';
-import { teamLabel } from '../lib/data';
+import { filledDetails, teamLabel } from '../lib/data';
 
 const ICONS: Record<string, React.ReactNode> = {
   register: <path d="M7 3h7l4 4v8M14 3v4h4M9 11h5M9 14h3M7 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M14.5 20.5l5.5-5.5 1.5 1.5-5.5 5.5H14.5z" />,
@@ -22,7 +22,7 @@ const WORDS = ['', 'one step', 'two steps', 'three steps', 'four steps', 'five s
 // `gl` is kept so Home can pass it; the steps don't use WebGL.
 export default function HowItWorks(_props: { gl?: boolean }) {
   const { current } = useSite();
-  const d = current?.details ?? {};
+  const d = filledDetails(current);
   const team = current ? teamLabel(current.team_min, current.team_max).replace(' members', '') : '3–4';
   const custom = (d.steps ?? []).filter((s) => s.title?.trim());
   const fallback = [

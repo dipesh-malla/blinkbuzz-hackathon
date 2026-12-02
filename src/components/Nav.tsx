@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollToId, stopScroll } from '../hooks/useSmoothScroll';
 import { settingOn, useSite } from '../lib/store';
+import { filledDetails } from '../lib/data';
 
 const links = [
   { id: 'challenges', label: 'Challenges' },
@@ -65,7 +66,7 @@ export function Logo({ brand, src, hasName, height = 32 }: { brand: string; src?
 export default function Nav() {
   const { brand, current, settings } = useSite();
   // hidden sections (Admin → Settings) drop out of the menu too
-  const d = current?.details ?? {};
+  const d = filledDetails(current);
   const off = d.hidden ?? [];
   const named = links.map((l) => (l.id === 'challenges' && d.challengeTag?.trim() ? { ...l, label: d.challengeTag.trim().replace(/^what you(’|')ll gain$/i, 'Skills') } : l));
   const shown = named.filter((l) => {

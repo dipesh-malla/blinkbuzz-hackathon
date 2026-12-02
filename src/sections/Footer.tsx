@@ -1,12 +1,13 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { site } from '../config/site';
 import { useSite } from '../lib/store';
+import { filledDetails } from '../lib/data';
 import { scrollToId } from '../hooks/useSmoothScroll';
 import { Logo, Mark, Wordmark } from '../components/Nav';
 
 export default function Footer() {
   const { brand, contactEmail, sponsorEmail, settings, logoUrl, current } = useSite();
-  const d = current?.details ?? {};
+  const d = filledDetails(current);
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const go = (id: string) => (pathname === '/' ? scrollToId(id) : navigate(`/#${id}`));

@@ -1,6 +1,6 @@
 import { supabase, isDemo, SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import { demoEditions, demoFaqs, demoMedia, demoSponsors, demoTracks } from './demo';
-import type { Edition, Faq, FeePolicy, Media, Registration, Settings, Sponsor, SponsorRequest, Track } from './types';
+import type { Edition, EditionDetails, Faq, FeePolicy, Media, Registration, Settings, Sponsor, SponsorRequest, Track } from './types';
 
 export async function getEditions(): Promise<Edition[]> {
   if (!supabase) return demoEditions;
@@ -183,6 +183,16 @@ export function feeLabel(fee: number) {
  * Fills {fee}, {fee_rule}, {prize_pool}, {date}, {closes}, {venue}, {team}, {places}, {grades} in admin-written text
  * (FAQ answers, intros…) from the edition, so one change in Admin → Event page → Key details updates every sentence.
  */
+const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+const hoursOf = (e: Edition) => parseInt(e.details?.hours ?? '', 10) || 9;
+const numWord = (n: number) => NUM_WORDS[n] ?? String(n);
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
+ * Every text typed in Admin → Event page can use these tokens; they are filled from the key details,
+ * so changing the fee, dates, team size or hours there updates the whole site:
+ * {fee} {fee_rule} {prize_pool} {date} {closes} {venue} {team} {team_min} {team_max} {places} {grades} {hours} {hours_word} {Hours_word}
+ */
 export function fillTokens(text: string, e?: Edition | null) {
   if (!e || !text.includes('{')) return text;
   const levels = (e.participant_levels ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -196,6 +206,11 @@ export function fillTokens(text: string, e?: Edition | null) {
     team: teamLabel(e.team_min, e.team_max).replace(' members', ''),
     places: e.details?.places?.trim() || '',
     grades: levels.length ? levels.join(' and ').replace(/ and (?=.* and )/g, ', ') : e.audience,
+    hours: String(hoursOf(e)),
+    hours_word: numWord(hoursOf(e)),
+    Hours_word: cap(numWord(hoursOf(e))),
+    team_min: String(e.team_min),
+    team_max: String(e.team_max),
   };
   return text.replace(/\{(\w+)\}/g, (m, k: string) => map[k] ?? m);
 }
@@ -212,4 +227,17 @@ export function feePolicyText(fee: number, policy: FeePolicy = 'after_selection'
 export function teamLabel(min: number, max: number) {
   if (max <= 1) return 'Individual';
   return min === max ? `${min} members` : `${min}–${max} members`;
+}
+
+/** The edition's details with every token in every text filled in (cached per edition object). */
+const filledCache = new WeakMap<object, EditionDetails>();
+export function filledDetails(e?: Edition | null): EditionDetails {
+  if (!e?.details) return {};
+  const hit = filledCache.get(e);
+  if (hit) return hit;
+  const walk = (v: unknown): unknown =>
+    typeof v === 'string' ? fillTokens(v, e) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+  const out = walk(e.details) as EditionDetails;
+  filledCache.set(e, out);
+  return out;
 }

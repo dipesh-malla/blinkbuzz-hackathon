@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Section } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, feePolicyText, formatDate, teamLabel } from '../lib/data';
+import { feeLabel, feePolicyText, filledDetails, formatDate, teamLabel } from '../lib/data';
 import { scrollToId } from '../hooks/useSmoothScroll';
 import Experience from './Experience';
 import type { EditionDetails } from '../lib/types';
@@ -12,7 +12,7 @@ import type { EditionDetails } from '../lib/types';
  */
 function useDetails(): EditionDetails {
   const { current } = useSite();
-  return current?.details ?? {};
+  return filledDetails(current);
 }
 const has = (s?: string) => !!s && s.trim().length > 0;
 const list = <T,>(a?: T[], key?: keyof T) => (a ?? []).filter((x) => (key ? has(String(x[key] ?? '')) : true));

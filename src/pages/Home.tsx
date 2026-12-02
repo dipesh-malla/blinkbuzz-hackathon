@@ -20,7 +20,7 @@ import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
 import { settingOn, useSite } from '../lib/store';
 import { SITE_URL, OG_IMAGE, useSeo } from '../lib/seo';
-import { fillTokens, formatDate } from '../lib/data';
+import { fillTokens, filledDetails, formatDate } from '../lib/data';
 
 const SharedCanvas = lazy(() => import('../components/three/SharedCanvas'));
 
@@ -30,8 +30,8 @@ export default function Home() {
   useSeo({
     title: current?.starts_at ? `${brand} Hackathon | ${formatDate(current.starts_at)}, ${current.venue?.split(' (')[0] ?? 'Nepal'}` : `${brand} | Hackathon in Nepal`,
     description:
-      current?.details?.about?.trim()
-        ? `${brand}${current.details.fullName ? ` (${current.details.fullName})` : ''}: ${current.details.about.split('\n')[0]}`.slice(0, 300)
+      filledDetails(current).about?.trim()
+        ? `${brand}${filledDetails(current).fullName ? ` (${filledDetails(current).fullName})` : ''}: ${filledDetails(current).about!.split('\n')[0]}`.slice(0, 300)
         : `${brand} is a hackathon series in Nepal.`,
     path: '/',
     jsonLd: {

@@ -7,7 +7,7 @@ import Footer from '../sections/Footer';
 import DecryptedText from '../components/reactbits/DecryptedText';
 import { Arrow, Fact, Section, useReveal } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, formatDate, teamLabel } from '../lib/data';
+import { feeLabel, filledDetails, formatDate, teamLabel } from '../lib/data';
 import { FlipGallery, VideoGrid } from '../sections/Gallery';
 import { SponsorTiers } from '../sections/Sponsors';
 import { prefersReducedMotion, useSmoothScroll } from '../hooks/useSmoothScroll';
@@ -126,10 +126,10 @@ export default function EditionPage() {
               <div data-reveal className="mt-5 max-w-[58ch] text-[17px] text-muted">
                 {e.problem ? (
                   <p className="whitespace-pre-line text-ink">{e.problem}</p>
-                ) : e.details?.about?.trim() ? (
+                ) : filledDetails(e).about?.trim() ? (
                   <>
-                    {e.details.tagline && <p className="text-ink">{e.details.tagline}.</p>}
-                    <p className="mt-3 whitespace-pre-line">{e.details.about.split(/\n{2,}/)[0]}</p>
+                    {filledDetails(e).tagline && <p className="text-ink">{filledDetails(e).tagline}.</p>}
+                    <p className="mt-3 whitespace-pre-line">{filledDetails(e).about!.split(/\n{2,}/)[0]}</p>
                     <Link to="/#about" className="link-draw mt-3 inline-block text-ink">
                       Read more on the home page
                     </Link>
@@ -157,7 +157,7 @@ export default function EditionPage() {
                 <Fact k="Dates" v={dates} />
                 <Fact k="Team size" v={teamLabel(e.team_min, e.team_max)} />
                 <Fact k="Entry" v={e.fee_npr > 0 ? `${feeLabel(e.fee_npr)} per team` : 'Free'} />
-                {e.details?.prizePool?.trim() && <Fact k="Prize pool" v={e.details.prizePool} />}
+                {filledDetails(e).prizePool?.trim() && <Fact k="Prize pool" v={filledDetails(e).prizePool} />}
                 <div className="flex items-baseline justify-between gap-6 py-3.5">
                   <dt className="text-[14px] text-muted">Registration</dt>
                   <dd className="text-right text-[15px] font-medium">{e.registration_open ? (e.registration_closes ? `Open until ${formatDate(e.registration_closes)}` : 'Open') : 'Closed'}</dd>
@@ -187,10 +187,10 @@ export default function EditionPage() {
               </ol>
               <div data-reveal className="glass h-fit rounded-[calc(26px*var(--rk))] p-6 lg:col-span-5">
                 <h3 className="eyebrow">Prizes</h3>
-                {e.details?.prizePool?.trim() && (
+                {filledDetails(e).prizePool?.trim() && (
                   <p className="mt-3">
                     <span className="block text-[13px] text-muted">Total prize pool</span>
-                    <span className="grad-text text-[40px] font-semibold leading-tight tracking-[-0.03em]">{e.details.prizePool}</span>
+                    <span className="grad-text text-[40px] font-semibold leading-tight tracking-[-0.03em]">{filledDetails(e).prizePool}</span>
                   </p>
                 )}
                 {e.prizes.filter((p) => p.place?.trim()).length ? (
@@ -209,7 +209,7 @@ export default function EditionPage() {
                   </ul>
                 ) : (
                   <p className="mt-3 text-[15px] text-muted">
-                    {(e.details?.prizeItems ?? []).filter((x) => x.text?.trim()).map((x) => x.text).join(' · ') || 'Prizes are announced soon.'}
+                    {(filledDetails(e).prizeItems ?? []).filter((x) => x.text?.trim()).map((x) => x.text).join(' · ') || 'Prizes are announced soon.'}
                   </p>
                 )}
               </div>

@@ -255,6 +255,12 @@ export default function EventPageAdmin() {
         </div>
       </Block>
 
+      <p className="rounded-xl border border-accent/30 bg-accent/[0.06] px-4 py-3 text-[13.5px] leading-relaxed">
+        <b>Keep numbers in one place.</b> In any text below (and in FAQs) type a token instead of a number, and it follows Key details everywhere:{' '}
+        <code>{'{fee}'}</code> NPR 3,000 · <code>{'{fee_rule}'}</code> when it’s paid · <code>{'{team}'}</code> 3–4 · <code>{'{grades}'}</code> Grade 11 and Grade 12 · <code>{'{hours}'}</code> 9 · <code>{'{hours_word}'}</code> nine ·{' '}
+        <code>{'{Hours_word}'}</code> Nine · <code>{'{date}'}</code> event day · <code>{'{closes}'}</code> deadline · <code>{'{venue}'}</code> · <code>{'{prize_pool}'}</code> · <code>{'{places}'}</code>
+      </p>
+
       <Block title="Name and tagline" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
         {text('fullName', 'Full name (e.g. Nepal Innovation, Research & eXperimentation)', { wide: true })}
         {text('tagline', 'Tagline (also the registration band headline; last word turns orange)', { placeholder: 'From pressure to possibility' })}

@@ -1,5 +1,6 @@
 import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from 'react';
 import { useSite } from '../lib/store';
+import { filledDetails } from '../lib/data';
 
 /**
  * "The experience" (home id: challenges): dark forest band, 3D light bulb on a stacked pedestal that
@@ -270,7 +271,7 @@ function Card({ i, n, name, text, kind }: { i: number; n: number; name: string; 
 
 export default function Experience() {
   const { current } = useSite();
-  const d = current?.details ?? {};
+  const d = filledDetails(current);
   const items = (d.challenges ?? []).filter((c) => c.name?.trim());
   if (!items.length) return null;
   const tag = d.challengeTag?.trim() || 'The experience';
