@@ -4,7 +4,6 @@ import { scrollToId, stopScroll } from '../hooks/useSmoothScroll';
 import { settingOn, useSite } from '../lib/store';
 
 const links = [
-  { id: 'about', label: 'About' },
   { id: 'challenges', label: 'Challenges' },
   { id: 'tracks', label: 'Tracks' },
   { id: 'how', label: 'How it works' },

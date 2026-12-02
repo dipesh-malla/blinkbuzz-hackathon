@@ -92,8 +92,8 @@ export default function Home() {
           <>
             {show('facts') && <FactsStrip />}
             {show('about') && <About />}
-            {show('who') && <WhoCanJoin />}
             {show('challenges') && <Challenges />}
+            {show('who') && <WhoCanJoin />}
             {show('tracks') && <Tracks />}
             {show('how') && <HowItWorks gl={gl} />}
             {show('dates') && <KeyDates />}

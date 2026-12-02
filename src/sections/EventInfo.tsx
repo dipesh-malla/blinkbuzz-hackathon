@@ -650,8 +650,8 @@ export function Contact() {
 export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'facts', label: 'Facts strip', hint: 'date, place, fee… under the banner' },
   { id: 'about', label: 'About & why it matters' },
-  { id: 'who', label: 'Who can join' },
   { id: 'challenges', label: 'Challenge areas' },
+  { id: 'who', label: 'Who can join' },
   { id: 'tracks', label: 'Tracks (AI, FinTech…)', hint: 'the cards; the 3D brain in the banner always shows them' },
   { id: 'how', label: 'How it works' },
   { id: 'dates', label: 'Key dates' },
