@@ -140,3 +140,35 @@ export function Repeater<T extends Record<string, string>>({
     </div>
   );
 }
+
+/** An on/off switch (a real switch, not a checkbox) with a title and a one-line hint. */
+export function Toggle({ on, onChange, title, hint, disabled }: { on: boolean; onChange: (v: boolean) => void; title: string; hint?: string; disabled?: boolean }) {
+  return (
+    <label className={`flex cursor-pointer items-center justify-between gap-5 ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}>
+      <span className="min-w-0">
+        <span className="block text-[15px] font-medium">{title}</span>
+        {hint && <span className="mt-0.5 block text-[13px] leading-snug text-muted">{hint}</span>}
+      </span>
+      <span className="relative inline-flex shrink-0">
+        <input type="checkbox" role="switch" className="peer sr-only" checked={on} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+        <span
+          aria-hidden
+          className="h-7 w-12 rounded-full border border-line bg-bg transition-colors peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent"
+        />
+        <span aria-hidden className="pointer-events-none absolute left-1 top-1 h-5 w-5 rounded-full bg-muted shadow transition-transform peer-checked:translate-x-5 peer-checked:bg-accent-ink" />
+      </span>
+    </label>
+  );
+}
+
+/** Small status pill, e.g. "Visible" / "Hidden". */
+export function Pill({ tone, children }: { tone: 'on' | 'off' | 'warn'; children: ReactNode }) {
+  const cls = tone === 'on' ? 'border-accent/40 bg-accent/10 text-accent' : tone === 'warn' ? 'border-[#ffcf5a]/40 bg-[#ffcf5a]/10 text-[#ffd77a]' : 'border-line bg-bg/60 text-muted';
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] uppercase tracking-[0.08em] ${cls}`}>{children}</span>;
+}
+
+/** Saves a few public settings at once (key → value). */
+export async function saveSettings(values: Record<string, string>) {
+  const { error } = await supabase!.from('settings').upsert(Object.entries(values).map(([key, value]) => ({ key, value })));
+  if (error) throw new Error(error.message);
+}

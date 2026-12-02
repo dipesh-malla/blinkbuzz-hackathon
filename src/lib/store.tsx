@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getEditions, getFaqs, getMedia, getSettings, getSponsors, getTracks } from './data';
-import type { Edition, Faq, Media, Settings, Sponsor, SponsorTier, Track } from './types';
+import type { Edition, Faq, Media, OpenSlot, Settings, Sponsor, SponsorTier, Track } from './types';
 import { site } from '../config/site';
 import { applyTheme, parseTheme } from '../config/theme';
 
@@ -28,12 +28,16 @@ const Ctx = createContext<SiteData | null>(null);
 /** A yes/no setting stored as text; anything but 'false' counts as on. */
 export const settingOn = (v: string | undefined, fallback = true) => (v === undefined || v === '' ? fallback : v !== 'false');
 
-/** The "Your logo here" slots for the featured slider (Admin → Sponsors). */
-export function parseOpenSlots(v: string | undefined): SponsorTier[] {
-  if (v === undefined) return ['title', 'powered', 'gold'];
+/** The "Your logo here" cards for the featured slider (Admin → Sponsors). Accepts the old list of tier names too. */
+export function parseOpenSlots(v: string | undefined): OpenSlot[] {
+  const tiers: SponsorTier[] = ['title', 'powered', 'gold', 'sponsor', 'partner', 'community'];
+  if (v === undefined) return [{ tier: 'title' }, { tier: 'powered' }, { tier: 'gold' }];
   try {
     const a = JSON.parse(v);
-    return Array.isArray(a) ? a.filter((t): t is SponsorTier => ['title', 'powered', 'gold', 'sponsor', 'partner', 'community'].includes(t)) : [];
+    if (!Array.isArray(a)) return [];
+    return a
+      .map((x): OpenSlot | null => (typeof x === 'string' ? { tier: x as SponsorTier } : x && typeof x === 'object' ? { tier: x.tier, label: typeof x.label === 'string' ? x.label.slice(0, 40) : undefined } : null))
+      .filter((x): x is OpenSlot => !!x && tiers.includes(x.tier));
   } catch {
     return [];
   }

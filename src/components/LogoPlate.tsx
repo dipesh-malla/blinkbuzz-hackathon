@@ -21,9 +21,9 @@ const plateBg: Record<LogoBg, string> = {
 const partnerTiers: SponsorTier[] = ['partner', 'community'];
 
 /** "Food & Beverage sponsor", "Health partner"…, or the plain tier name when no category is set. */
-export function sponsorKind(s: Pick<Sponsor, 'tier' | 'category'>, tierLabel: Record<SponsorTier, string>) {
+export function sponsorKind(s: Pick<Sponsor, 'tier' | 'category' | 'tier_label'>, tierLabel: Record<SponsorTier, string>) {
   const c = s.category?.trim();
-  if (!c) return tierLabel[s.tier];
+  if (!c) return s.tier_label?.trim() || tierLabel[s.tier];
   if (/\b(sponsor|partner)s?$/i.test(c)) return c;
   return `${c} ${partnerTiers.includes(s.tier) ? 'partner' : 'sponsor'}`;
 }

@@ -1,21 +1,22 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import { parseOpenSlots, settingOn, useSite } from '../../lib/store';
-import type { SponsorTier } from '../../lib/types';
+import type { OpenSlot, SponsorTier } from '../../lib/types';
 import { tierLabel } from '../../sections/Sponsors';
-import { ErrorLine, Panel } from './kit';
+import { ErrorLine, Panel, Toggle } from './kit';
 
 const SLOT_TIERS: SponsorTier[] = ['title', 'powered', 'gold', 'sponsor', 'partner', 'community'];
 
 /** How sponsors appear on the home page: the "Your logo here" cards and the two rotating rings. */
 export default function SponsorDisplay() {
   const { settings, reload } = useSite();
-  const [slots, setSlots] = useState<SponsorTier[]>([]);
+  const [slots, setSlots] = useState<OpenSlot[]>([]);
   const [ringA, setRingA] = useState(true);
   const [ringB, setRingB] = useState(true);
   const [labelA, setLabelA] = useState('');
   const [labelB, setLabelB] = useState('');
   const [add, setAdd] = useState<SponsorTier>('gold');
+  const [addLabel, setAddLabel] = useState('');
   const [dirty, setDirty] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -37,7 +38,7 @@ export default function SponsorDisplay() {
   const save = async () => {
     setErr(null);
     const rows = [
-      { key: 'openSlots', value: JSON.stringify(slots) },
+      { key: 'openSlots', value: JSON.stringify(slots.map((s) => (s.label?.trim() ? { tier: s.tier, label: s.label.trim() } : { tier: s.tier }))) },
       { key: 'showSponsorRing', value: String(ringA) },
       { key: 'showPartnerRing', value: String(ringB) },
       { key: 'sponsorRingLabel', value: labelA.trim() },
@@ -72,12 +73,39 @@ export default function SponsorDisplay() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div>
           <p className="label">“Your logo here” cards in the top slider</p>
-          <p className="mb-3 text-[13px] text-muted">Each card is an open position. When you add a sponsor with that tier, it takes the card’s place automatically.</p>
+          <p className="mb-3 text-[13px] text-muted">
+            Each card is an open position. Give it any name (e.g. “Hospitality partner”); the tier sets its colour. When you add a sponsor with the same tier and the same name, it takes the card’s place.
+          </p>
           <ul className="space-y-2">
-            {slots.map((t, i) => (
-              <li key={`${t}-${i}`} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2">
+            {slots.map((slot, i) => (
+              <li key={`${slot.tier}-${i}`} className="flex items-center gap-2 rounded-xl border border-line bg-bg/40 py-1.5 pl-3 pr-1.5">
                 <span className="font-mono text-[12px] text-muted">{String(i + 1).padStart(2, '0')}</span>
-                <span className="flex-1 text-[14px]">{tierLabel[t]}</span>
+                <input
+                  className="field h-9 min-w-0 flex-1 px-2.5 text-[14px]"
+                  value={slot.label ?? ''}
+                  placeholder={tierLabel[slot.tier]}
+                  maxLength={40}
+                  aria-label={`Name of card ${i + 1}`}
+                  onChange={(e) => {
+                    setSlots(slots.map((s, k) => (k === i ? { ...s, label: e.target.value } : s)));
+                    touch();
+                  }}
+                />
+                <select
+                  className="field h-9 w-[132px] shrink-0 px-2 text-[13px]"
+                  value={slot.tier}
+                  aria-label={`Tier of card ${i + 1}`}
+                  onChange={(e) => {
+                    setSlots(slots.map((s, k) => (k === i ? { ...s, tier: e.target.value as SponsorTier } : s)));
+                    touch();
+                  }}
+                >
+                  {SLOT_TIERS.map((t) => (
+                    <option key={t} value={t}>
+                      {tierLabel[t]}
+                    </option>
+                  ))}
+                </select>
                 <button className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:text-ink disabled:opacity-30" onClick={() => move(i, -1)} disabled={i === 0} aria-label="Move up">
                   ↑
                 </button>
@@ -97,8 +125,9 @@ export default function SponsorDisplay() {
             ))}
             {!slots.length && <li className="rounded-xl border border-dashed border-line px-3 py-3 text-[13px] text-muted">No open cards. The slider shows only your real title, powered-by and gold sponsors (and hides if there are none).</li>}
           </ul>
-          <div className="mt-3 flex gap-2">
-            <select className="field h-10" value={add} onChange={(e) => setAdd(e.target.value as SponsorTier)}>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input className="field h-10 min-w-0 flex-1" placeholder={`Card name (default: ${tierLabel[add]})`} maxLength={40} value={addLabel} onChange={(e) => setAddLabel(e.target.value)} />
+            <select className="field h-10 sm:w-[160px]" value={add} onChange={(e) => setAdd(e.target.value as SponsorTier)} aria-label="Tier">
               {SLOT_TIERS.map((t) => (
                 <option key={t} value={t}>
                   {tierLabel[t]}
@@ -108,7 +137,8 @@ export default function SponsorDisplay() {
             <button
               className="btn btn-ghost h-10 shrink-0 px-4 text-[14px]"
               onClick={() => {
-                setSlots([...slots, add]);
+                setSlots([...slots, addLabel.trim() ? { tier: add, label: addLabel.trim() } : { tier: add }]);
+                setAddLabel('');
                 touch();
               }}
             >
@@ -124,23 +154,16 @@ export default function SponsorDisplay() {
               ['Partners ring', ringB, setRingB, labelB, setLabelB, 'Industry & community partners', 'Shows “Industry partner” and “Community partner” tiers.'],
             ] as const
           ).map(([title, on, setOn, label, setLabel, def, note]) => (
-            <div key={title} className="rounded-xl border border-line p-4">
-              <label className="flex items-center justify-between gap-4">
-                <span>
-                  <span className="block text-[15px] font-medium">Show the {title.toLowerCase()}</span>
-                  <span className="block text-[13px] text-muted">{note}</span>
-                </span>
-                <input
-                  type="checkbox"
-                  role="switch"
-                  className="h-6 w-6 shrink-0 accent-[var(--accent)]"
-                  checked={on}
-                  onChange={(e) => {
-                    setOn(e.target.checked);
-                    touch();
-                  }}
-                />
-              </label>
+            <div key={title} className="rounded-xl border border-line bg-bg/40 p-4">
+              <Toggle
+                on={on}
+                title={`Show the ${title.toLowerCase()}`}
+                hint={note}
+                onChange={(v) => {
+                  setOn(v);
+                  touch();
+                }}
+              />
               <label className="mt-3 block">
                 <span className="label">Title shown above it</span>
                 <input

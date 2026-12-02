@@ -29,7 +29,9 @@ const tierColor: Record<SponsorTier, string> = {
   community: 'var(--accent2)',
 };
 
-type Card = { key: string; tier: SponsorTier; sponsor: Sponsor | null };
+// label: the custom name shown on the card (an open slot's name, or the sponsor's custom tier name)
+type Card = { key: string; tier: SponsorTier; sponsor: Sponsor | null; label?: string };
+const cardLabel = (c: Card) => c.label?.trim() || c.sponsor?.tier_label?.trim() || tierLabel[c.tier];
 
 function host(url: string | null) {
   if (!url) return '';
@@ -199,7 +201,7 @@ function FeaturedSlider({ cards, onOpenSlot }: { cards: Card[]; onOpenSlot: (t: 
               >
                 {/* playing-card corners, as in the demo */}
                 <div className="flex items-start justify-between font-mono text-[11px] uppercase tracking-[0.08em] sm:text-[11px]" style={{ color }}>
-                  <span>{tierLabel[c.tier]}</span>
+                  <span className="truncate">{cardLabel(c)}</span>
                   <span>{String(FEATURED_TIERS.indexOf(c.tier) + 1).padStart(2, '0')}</span>
                 </div>
                 <div className="grid min-h-0 flex-1 place-items-center">
@@ -229,7 +231,7 @@ function FeaturedSlider({ cards, onOpenSlot }: { cards: Card[]; onOpenSlot: (t: 
                 {/* fades side cards */}
                 <span className="pointer-events-none absolute inset-0 bg-bg" style={{ opacity: 'var(--dim, 0)' as unknown as number }} />
                 {c.sponsor?.website && isCur && <a href={c.sponsor.website} target="_blank" rel="noreferrer" className="absolute inset-0" aria-label={`Visit ${c.sponsor.name}`} />}
-                {!c.sponsor && isCur && <button type="button" className="absolute inset-0 cursor-pointer" aria-label={`Ask about the ${tierLabel[c.tier]} slot`} />}
+                {!c.sponsor && isCur && <button type="button" className="absolute inset-0 cursor-pointer" aria-label={`Ask about the ${cardLabel(c)} slot`} />}
               </div>
             </div>
           );
@@ -242,7 +244,7 @@ function FeaturedSlider({ cards, onOpenSlot }: { cards: Card[]; onOpenSlot: (t: 
         <span className="min-w-[160px] max-w-[60vw] truncate text-center font-mono text-[12px] uppercase tracking-[0.06em] text-muted" aria-live="polite">
           {cards[current]?.sponsor
             ? `${cards[current].sponsor!.name} · ${sponsorKind(cards[current].sponsor!, tierLabel)}`
-            : `${tierLabel[cards[current]?.tier ?? 'title']} · open`}
+            : `${cards[current] ? cardLabel(cards[current]) : tierLabel.title} · open`}
         </span>
         <button onClick={() => step(1)} className="btn btn-ghost h-11 px-5 text-[14px]" aria-label="Next sponsor">
           Next
@@ -401,12 +403,14 @@ export default function Sponsors() {
     const got: Card[] = FEATURED_TIERS.flatMap((t) => pool.filter((s) => s.tier === t).map((s) => ({ key: s.id, tier: t, sponsor: s })));
     // "Your logo here" cards come from Admin → Sponsors. Each slot is a planned position:
     // a real sponsor of that tier fills it, so the open card disappears once it's taken.
-    const filled: Record<string, number> = {};
-    got.forEach((c) => (filled[c.tier] = (filled[c.tier] ?? 0) + 1));
+    // a slot is filled by a sponsor of the same tier and the same custom name (or both without one)
+    const norm = (s?: string | null) => (s ?? '').trim().toLowerCase();
+    const taken = new Set<string>();
     const open: Card[] = [];
-    slots.forEach((t, i) => {
-      if (filled[t]) filled[t]--;
-      else open.push({ key: `open-${t}-${i}`, tier: t, sponsor: null });
+    slots.forEach((slot, i) => {
+      const match = got.find((c) => !taken.has(c.key) && c.tier === slot.tier && norm(c.sponsor?.tier_label) === norm(slot.label));
+      if (match) taken.add(match.key);
+      else open.push({ key: `open-${slot.tier}-${i}`, tier: slot.tier, sponsor: null, label: slot.label });
     });
     if (!got.length && !open.length) return [];
     let out = [...got, ...open];

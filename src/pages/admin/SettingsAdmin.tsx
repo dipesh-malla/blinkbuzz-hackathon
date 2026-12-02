@@ -6,9 +6,8 @@ import { site } from '../../config/site';
 import { useSite } from '../../lib/store';
 import { ErrorLine, F, Panel, shrinkImage, uploadFile } from './kit';
 import { Logo } from '../../components/Nav';
-import { CURVE_PRESETS } from '../../components/CurvedGallery';
 
-const keys = ['logoUrl', 'showGallery', 'galleryStyle', 'brand', 'headline', 'tagline', 'contactEmail', 'sponsorEmail'] as const;
+const keys = ['logoUrl', 'brand', 'headline', 'tagline', 'contactEmail', 'sponsorEmail'] as const;
 
 export default function SettingsAdmin() {
   const { settings, reload } = useSite();
@@ -37,8 +36,6 @@ export default function SettingsAdmin() {
   useEffect(() => {
     setV({
       logoUrl: settings.logoUrl ?? '',
-      showGallery: settings.showGallery ?? 'true',
-      galleryStyle: settings.galleryStyle ?? 'classic',
       brand: settings.brand ?? site.brand,
       headline: settings.headline ?? site.headline,
       tagline: settings.tagline ?? site.tagline,
@@ -109,33 +106,6 @@ export default function SettingsAdmin() {
           </div>
         </div>
       </div>
-
-      <Panel title="Gallery">
-        <label className="mb-5 flex items-center justify-between gap-4 rounded-xl border border-line p-4">
-          <span>
-            <span className="block text-[15px] font-medium">Show the gallery on the home page</span>
-            <span className="block text-[13px] text-muted">Off hides the section and its menu link. Photos stay saved in Admin → Gallery.</span>
-          </span>
-          <input
-            type="checkbox"
-            role="switch"
-            className="h-6 w-6 shrink-0 accent-[var(--accent)]"
-            checked={v.showGallery !== 'false'}
-            onChange={(e) => setV({ ...v, showGallery: e.target.checked ? 'true' : 'false' })}
-          />
-        </label>
-        <div>
-          <F label="Default perspective (visitors can still switch)">
-            <select className="field" value={v.galleryStyle ?? 'classic'} onChange={(e) => setV({ ...v, galleryStyle: e.target.value })}>
-              {CURVE_PRESETS.map((p, i) => (
-                <option key={p.id} value={p.id}>
-                  {String(i + 1).padStart(2, '0')} · {p.label}
-                </option>
-              ))}
-            </select>
-          </F>
-        </div>
-      </Panel>
 
       <Panel title="Brand & contact">
         <div className="grid grid-cols-1 gap-4">

@@ -266,3 +266,6 @@ insert into public.settings (key, value) values
   ('sponsorRingLabel', ''), ('partnerRingLabel', 'Industry & community partners'),
   ('openSlots', '["title","powered","gold"]')
 on conflict (key) do nothing;
+
+-- Optional custom tier name for a sponsor (the tier still decides where it appears).
+alter table public.sponsors add column if not exists tier_label text check (tier_label is null or char_length(tier_label) <= 40);

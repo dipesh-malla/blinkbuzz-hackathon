@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { Edition, Media } from '../../lib/types';
 import { youtubeId } from '../../lib/data';
+import GalleryDisplay from './GalleryDisplay';
 import { deleteRow, ErrorLine, F, Panel, removeStoredFile, saveRow, uploadFile, useTable } from './kit';
 
 // Shrinks photos in the browser before upload (keeps the free storage tier lean).
@@ -81,7 +82,8 @@ export default function MediaAdmin() {
 
   return (
     <div className="space-y-6">
-      <Panel title="Gallery">
+      <GalleryDisplay photoCount={rows.filter((m) => m.kind !== 'video').length} />
+      <Panel title="Add photos and videos">
         <F label="Which edition are these for?">
           <select className="field sm:max-w-[280px]" value={ed} onChange={(e) => setEdition(e.target.value)}>
             {editions.map((e) => (

@@ -45,6 +45,7 @@ export type Sponsor = {
   edition_id: string | null; // null = partner of the whole series
   sort: number;
   category?: string | null; // optional, e.g. "Food & Beverage" → "Food & Beverage sponsor"
+  tier_label?: string | null; // optional custom tier name, e.g. "Hospitality partner"; tier still decides placement
   logo_bg?: 'light' | 'dark' | 'none'; // plate behind the logo
 };
 
@@ -144,3 +145,6 @@ export type SponsorRequest = {
   notified_at?: string | null;
   created_at?: string;
 };
+
+/** A "Your logo here" card: where it sits (tier) and an optional custom name. */
+export type OpenSlot = { tier: SponsorTier; label?: string };

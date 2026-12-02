@@ -1,3 +1,4 @@
+import { parseOpenSlots, useSite } from '../../lib/store';
 import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import PartnerRequests from './PartnerRequests';
@@ -16,6 +17,7 @@ const empty: Partial<Sponsor> = {
   sort: 0,
   category: null,
   logo_bg: 'light',
+  tier_label: null,
 };
 
 // suggestions only; any text works ("Food & Beverage" shows as "Food & Beverage sponsor")
@@ -42,6 +44,9 @@ export default function SponsorsAdmin() {
   const [busy, setBusy] = useState(false);
   const [fromRequest, setFromRequest] = useState<string | null>(null);
   const [reqVersion, setReqVersion] = useState(0);
+  const { settings } = useSite();
+  // names already used on "Your logo here" cards, so a sponsor can take that exact card
+  const slotNames = [...new Set(parseOpenSlots(settings.openSlots).map((s) => s.label?.trim()).filter((x): x is string => !!x))];
   const formRef = useRef<HTMLDivElement>(null);
 
   // prefill the normal sponsor form from a partner request; it is marked accepted once saved
@@ -63,7 +68,7 @@ export default function SponsorsAdmin() {
     setBusy(true);
     setMsg(null);
     try {
-      await saveRow('sponsors', { ...edit, website: edit.website || null, category: edit.category?.trim() || null, logo_bg: edit.logo_bg ?? 'light' });
+      await saveRow('sponsors', { ...edit, website: edit.website || null, category: edit.category?.trim() || null, tier_label: edit.tier_label?.trim() || null, logo_bg: edit.logo_bg ?? 'light' });
       if (fromRequest) {
         await supabase!.from('sponsor_requests').update({ status: 'accepted' }).eq('id', fromRequest);
         setReqVersion((v) => v + 1);
@@ -165,7 +170,7 @@ export default function SponsorsAdmin() {
               <F label="Website">
                 <input className="field" type="url" placeholder="https://" value={edit.website ?? ''} onChange={(e) => setEdit({ ...edit, website: e.target.value })} />
               </F>
-              <F label="Tier">
+              <F label="Tier (decides where it appears)">
                 <select
                   className="field"
                   value={edit.tier}
@@ -178,10 +183,25 @@ export default function SponsorsAdmin() {
                 >
                   {Object.entries(tierLabel).map(([k, v]) => (
                     <option key={k} value={k}>
-                      {v}
+                      {v} · {['title', 'powered', 'gold'].includes(k) ? 'top slider' : k === 'sponsor' ? 'sponsors ring' : 'partners ring'}
                     </option>
                   ))}
                 </select>
+              </F>
+              <F label="Tier name (optional, your own wording)">
+                <input
+                  className="field"
+                  list="slot-names"
+                  maxLength={40}
+                  placeholder={tierLabel[(edit.tier ?? 'partner') as Sponsor['tier']]}
+                  value={edit.tier_label ?? ''}
+                  onChange={(e) => setEdit({ ...edit, tier_label: e.target.value })}
+                />
+                <datalist id="slot-names">
+                  {slotNames.map((n) => (
+                    <option key={n} value={n} />
+                  ))}
+                </datalist>
               </F>
               <F label="Edition">
                 <select className="field" value={edit.edition_id ?? ''} onChange={(e) => setEdit({ ...edit, edition_id: e.target.value || null })}>
