@@ -19,20 +19,21 @@ export type Palette = {
 
 export const palettes: Record<string, Palette> = {
   // Brand palette from the BlinkBuzz identity: forest green #1B3D2E, orange #FF8A00, white, light grey #E5E5E5
+  // BlinkBuzz "Forest & Citrus": deep forest #0B1913, forest green #17382B, warm ivory #F4F2E9, soft sage #DDE8DD, orange #FF851B, sage-grey #6D7D70
   blinkbuzz: {
     id: 'blinkbuzz',
-    label: 'BlinkBuzz brand (green · orange)',
-    bg: '#0a1812',
-    bg2: '#1b3d2e',
-    surface: '#11281e',
-    glass: 'rgba(229, 229, 229, 0.06)',
-    line: 'rgba(229, 229, 229, 0.14)',
-    ink: '#f7f7f4',
-    muted: '#a8b8ae',
-    accent: '#ff8a00',
-    accent2: '#ffc266',
-    hot: '#ff8a00',
-    accentInk: '#0a1812',
+    label: 'BlinkBuzz Forest & Citrus (forest · ivory · orange)',
+    bg: '#0b1913',
+    bg2: '#17382b',
+    surface: '#122a20',
+    glass: 'rgba(244, 242, 233, 0.06)',
+    line: 'rgba(244, 242, 233, 0.14)',
+    ink: '#f4f2e9',
+    muted: '#a9b8ab',
+    accent: '#ff851b',
+    accent2: '#ffb36b',
+    hot: '#ff851b',
+    accentInk: '#0b1913',
     scheme: 'dark',
   },
   'neural-night': {

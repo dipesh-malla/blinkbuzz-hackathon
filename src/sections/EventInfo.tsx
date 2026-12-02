@@ -67,14 +67,14 @@ function iconFor(text: string, fallback = 'check') {
     [/first aid|safeguard|medical/, 'aid'],
     [/sign-in|sign in|sign-out|check-in/, 'door'],
     [/quiet|rest|calm/, 'moon'],
-    [/consent|guardian|parent/, 'pen'],
+    [/consent|guardian|parent/, 'shield'],
     [/photo|camera|media/, 'camera'],
     [/programm|coding|code|technical/, 'code'],
     [/alone|solo|match/, 'userplus'],
+    [/team|member/, 'users'],
     [/mix|stream|across/, 'shuffle'],
     [/selection|application|test/, 'clipboard'],
     [/grade|student|school|college|\+2/, 'cap'],
-    [/team|member/, 'users'],
     [/trophy|trophies/, 'trophy'],
     [/medal/, 'medal'],
     [/cash|money|npr/, 'cash'],
@@ -238,20 +238,67 @@ export function About() {
   );
 }
 
+/** Highlight the last `n` words of a headline in orange. */
+function Hl({ text, n = 1 }: { text: string; n?: number }) {
+  const w = text.trim().split(/\s+/);
+  const k = Math.max(w.length - n, 0);
+  return (
+    <>
+      {w.slice(0, k).join(' ')} <span className="wj-hl">{w.slice(k).join(' ')}</span>
+    </>
+  );
+}
+
+/** Who can join: headline + lead + buttons, students photo, eligibility card on the right. */
 export function WhoCanJoin() {
   const { current: e } = useSite();
   const d = useDetails();
   const items = list(d.eligibility, 'text').map((x) => x.text);
   if (!e || !items.length) return null;
+  const title = has(d.whoTitle) ? d.whoTitle! : 'Your background doesn’t define your potential.';
+  const lead = has(d.whoLead) ? d.whoLead! : e.audience;
   return (
-    <Section id="who" tag="Who can join">
-      <Head title={e.audience} />
-      <ul className={`head-gap grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols(items.length)}`}>
-        {items.map((t, i) => (
-          <IconCard key={i} i={i} icon={iconFor(t)} text={t} />
-        ))}
-      </ul>
-    </Section>
+    <section id="who" className="wj">
+      <span className="wj-swoosh" aria-hidden />
+      <div className="wj-photo" aria-hidden>
+        <img src={/^https?:/.test(d.whoImage ?? '') ? d.whoImage : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-students.webp'}`} alt="" loading="lazy" />
+      </div>
+      <div className="wrap wj-grid">
+        <div className="wj-left">
+          <p className="wj-label">Who can join ?</p>
+          <h2 className="wj-title">
+            <Hl text={title} />
+          </h2>
+          {has(lead) && <p className="wj-lead">{lead}</p>}
+          <div className="wj-btns">
+            <a href="#register" className="wj-cta" onClick={(x) => (x.preventDefault(), scrollToId('register'))}>
+              Join the challenge
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                <path d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+            <a href="#how" className="wj-more" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
+              <span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                  <path d="M7 4l13 8-13 8z" />
+                </svg>
+              </span>
+              Learn more
+            </a>
+          </div>
+        </div>
+        <ul className="wj-card">
+          {items.map((t, i) => (
+            <li key={i}>
+              <span className="wj-ic">
+                <Icon name={iconFor(t)} size={22} />
+              </span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
 
@@ -372,7 +419,7 @@ function useInView<T extends Element>() {
   return [ref, seen] as const;
 }
 
-const JUDGE_TONES = ['#ff8a00', '#eea12e', '#e8650a', '#2e9c6c', '#4f8f7a', '#c2410c'];
+const JUDGE_TONES = ['#ff851b', '#eea12e', '#e8650a', '#2e9c6c', '#4f8f7a', '#c2410c'];
 const judgeIcon = (name: string) => {
   const t = name.toLowerCase();
   if (/problem|understand|research/.test(t)) return 'idea';
@@ -502,7 +549,7 @@ function PrizeArt({ kind }: { kind: string }) {
     case 'idea':
       return (
         <svg viewBox="0 0 120 120" aria-hidden>
-          <defs><radialGradient id="pz-glow"><stop offset="0" stopColor="#fff3c4" /><stop offset=".5" stopColor="#ffb13d" /><stop offset="1" stopColor="#ff8a00" stopOpacity="0" /></radialGradient></defs>
+          <defs><radialGradient id="pz-glow"><stop offset="0" stopColor="#fff3c4" /><stop offset=".5" stopColor="#ffb13d" /><stop offset="1" stopColor="#ff851b" stopOpacity="0" /></radialGradient></defs>
           <circle cx="60" cy="46" r="46" fill="url(#pz-glow)" opacity=".85" />
           <g stroke="#ffd28a" strokeWidth="3" strokeLinecap="round"><path d="M60 4v8M24 18l6 6M96 18l-6 6M14 46h8M98 46h8" /></g>
           <path d="M60 20a24 24 0 0 0-14 43c3 2 4 5 4 9h20c0-4 1-7 4-9a24 24 0 0 0-14-43z" fill="#ffe9a8" stroke="#ffb13d" strokeWidth="2" />
@@ -522,13 +569,13 @@ function PrizeArt({ kind }: { kind: string }) {
             <path d="M32 72c6-4 10 2 16-2" stroke="#4a5a50" strokeWidth="1.5" fill="none" />
           </g>
           <path d="M80 78l-6 26 9-6 6 8 3-24z" fill="#e8650a" /><path d="M94 78l2 25 6-8 9 5-7-24z" fill="#c2410c" />
-          <circle cx="88" cy="76" r="14" fill="#ff8a00" stroke="#ffd28a" strokeWidth="3" /><circle cx="88" cy="76" r="7" fill="none" stroke="#fff0d6" strokeWidth="1.5" />
+          <circle cx="88" cy="76" r="14" fill="#ff851b" stroke="#ffd28a" strokeWidth="3" /><circle cx="88" cy="76" r="7" fill="none" stroke="#fff0d6" strokeWidth="1.5" />
         </svg>
       );
     case 'cap':
       return (
         <svg viewBox="0 0 120 120" aria-hidden>
-          <rect x="22" y="86" width="76" height="12" rx="2" fill="#ff8a00" /><rect x="22" y="86" width="76" height="3" fill="#ffc266" />
+          <rect x="22" y="86" width="76" height="12" rx="2" fill="#ff851b" /><rect x="22" y="86" width="76" height="3" fill="#ffc266" />
           <rect x="26" y="74" width="70" height="12" rx="2" fill="#f6f1e7" /><rect x="26" y="74" width="5" height="12" fill="#2e7c58" />
           <rect x="20" y="62" width="74" height="12" rx="2" fill="#e8650a" /><rect x="20" y="62" width="74" height="3" fill="#ffb13d" />
           <path d="M60 20L14 38l46 18 46-18z" fill="#1a1f24" stroke="#3a4450" strokeWidth="1.5" strokeLinejoin="round" />
@@ -858,21 +905,29 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'contact', label: 'Contact' },
 ];
 export const TONES = [
-  { id: 'dark', label: 'Deep green' },
-  { id: 'black', label: 'Near-black' },
-  { id: 'cream', label: 'Cream' },
+  { id: 'dark', label: 'Deep forest' },
+  { id: 'forest', label: 'Forest green' },
+  { id: 'ivory', label: 'Warm ivory' },
+  { id: 'sage', label: 'Soft sage' },
   { id: 'orange', label: 'Orange' },
 ];
 /** sections with their own fixed look (3D views or a designed background) */
-export const FIXED_TONE = new Set(['facts', 'dates', 'prizes', 'orbit', 'register']);
+export const FIXED_TONE = new Set(['facts', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
+/** Forest & Citrus flow: dark hero → ivory → sage → photo band → ivory steps → dark dates → … → dark registration and footer */
 export const DEFAULT_TONES: Record<string, string> = {
-  about: 'dark', challenges: 'cream', who: 'dark', tracks: 'black', how: 'dark', schedule: 'dark', judging: 'cream',
-  safety: 'cream', cta: 'orange', showcase: 'dark', sponsors: 'cream', partner: 'black', faq: 'cream', contact: 'dark',
+  about: 'ivory', challenges: 'sage', tracks: 'forest', schedule: 'ivory', judging: 'sage',
+  safety: 'ivory', cta: 'orange', showcase: 'forest', sponsors: 'sage', partner: 'forest', faq: 'ivory', contact: 'dark',
 };
+/** old saved names → current ones */
+const TONE_ALIAS: Record<string, string> = { cream: 'ivory', black: 'forest' };
 export function useTone() {
   const { current } = useSite();
   const t = current?.details?.tones ?? {};
-  return (id: string) => (FIXED_TONE.has(id) ? 'dark' : t[id] || DEFAULT_TONES[id] || 'dark');
+  return (id: string) => {
+    if (FIXED_TONE.has(id)) return 'dark';
+    const v = t[id] || DEFAULT_TONES[id] || 'dark';
+    return TONE_ALIAS[v] ?? v;
+  };
 }
 export function useShown() {
   const { current } = useSite();

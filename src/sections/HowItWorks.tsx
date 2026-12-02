@@ -1,67 +1,82 @@
-import { useState } from 'react';
-import { Section } from '../components/ui';
-import StepIcon, { type StepKind } from '../components/StepIcon';
 import { useSite } from '../lib/store';
-import { feePolicyText, teamLabel } from '../lib/data';
+import { teamLabel } from '../lib/data';
 
-// `gl` is kept so Home can pass it; the steps no longer need WebGL.
+const ICONS: Record<string, React.ReactNode> = {
+  register: <path d="M7 3h7l4 4v8M14 3v4h4M9 11h5M9 14h3M7 3a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M14.5 20.5l5.5-5.5 1.5 1.5-5.5 5.5H14.5z" />,
+  confirm: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12.5l2.6 2.6L16 9.7" />,
+  build: <path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16" />,
+  showcase: <path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4.5c0 3 1.5 4.5 3.7 4.8M16 6h3.5c0 3-1.5 4.5-3.7 4.8M12 13v4M8.5 20h7M9.5 17h5v3h-5zM12 7.2l.7 1.3 1.4.2-1 1 .2 1.4-1.3-.7-1.3.7.2-1.4-1-1 1.4-.2z" />,
+};
+const KINDS = ['register', 'confirm', 'build', 'showcase'];
+const kindFor = (title: string, i: number) => {
+  const t = title.toLowerCase();
+  if (/regist|apply|sign/.test(t)) return 'register';
+  if (/confirm|select|accept/.test(t)) return 'confirm';
+  if (/build|hack|code|make/.test(t)) return 'build';
+  if (/show|demo|present|judg|pitch|award/.test(t)) return 'showcase';
+  return KINDS[i % KINDS.length];
+};
+const WORDS = ['', 'one step', 'two steps', 'three steps', 'four steps', 'five steps', 'six steps'];
+
+/** How it works: cream band, headline on the left, numbered steps joined by lines, Kathmandu skyline along the bottom. */
+// `gl` is kept so Home can pass it; the steps don't use WebGL.
 export default function HowItWorks(_props: { gl?: boolean }) {
   const { current } = useSite();
-  const [hover, setHover] = useState(-1);
-  const team = current ? teamLabel(current.team_min, current.team_max).replace(' members', '') : '2–4';
-  const kinds: StepKind[] = ['register', 'reveal', 'build', 'judge'];
-  const custom = (current?.details?.steps ?? []).filter((s) => s.title?.trim());
+  const d = current?.details ?? {};
+  const team = current ? teamLabel(current.team_min, current.team_max).replace(' members', '') : '3–4';
+  const custom = (d.steps ?? []).filter((s) => s.title?.trim());
   const fallback = [
-    {
-      title: 'Register your team',
-      text: `Teams of ${team} sign up here. ${current ? feePolicyText(current.fee_npr, current.fee_policy) : ''}${current?.needs_guardian ? ' A guardian signs off for anyone under 18.' : ''}`,
-      kind: 'register' as StepKind,
-    },
-    {
-      title: 'The problem drops',
-      text: 'On reveal day the industry partner opens one sealed brief, and every team sees it at the same moment.',
-      kind: 'reveal' as StepKind,
-    },
-    {
-      title: 'Build the answer',
-      text: 'Teams turn the brief into a working prototype, with people from the industry in the room to ask.',
-      kind: 'build' as StepKind,
-    },
-    {
-      title: 'Demo and judging',
-      text: 'Every team demos to the partner’s judges. The strongest answers take the prizes.',
-      kind: 'judge' as StepKind,
-    },
+    { title: 'Register', text: `Apply as a team of ${team} or on your own.` },
+    { title: 'Get confirmed', text: 'Selected teams receive a confirmation.' },
+    { title: 'Build', text: 'Explore the challenge with mentors in the room.' },
+    { title: 'Showcase', text: 'Present your solution to the judges.' },
   ];
-  const steps = custom.length ? custom.map((s, i) => ({ title: s.title, text: s.text, kind: kinds[i % kinds.length] })) : fallback;
-  const word = ['', 'one', 'two', 'three', 'four', 'five', 'six'][steps.length] ?? String(steps.length);
+  const steps = custom.length ? custom : fallback;
+  const count = WORDS[steps.length] ?? `${steps.length} steps`;
+  const title = d.howTitle?.trim();
+  const lead = d.howLead?.trim() || 'A simple journey. A big opportunity.';
+  const base = import.meta.env.BASE_URL;
 
   return (
-    <Section id="how" tag="How it works">
-      <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
-        <h2 data-reveal className="h-section lg:col-span-7">
-          From sign-up to stage <span className="text-muted">in {word} steps.</span>
-        </h2>
+    <section id="how" className="hw">
+      <span className="hw-grid-deco" aria-hidden />
+      <div className="wrap hw-grid">
+        <div>
+          <p className="hw-label">How it works ?</p>
+          <h2 className="hw-title">
+            {title ? (
+              title
+            ) : (
+              <>
+                From sign-up to stage in <span className="hw-hl">{count}.</span>
+              </>
+            )}
+          </h2>
+          <p className="hw-lead">{lead}</p>
+        </div>
+        <ol className="hw-steps" style={{ ['--n' as string]: steps.length }}>
+          {steps.map((s, i) => (
+            <li key={i} className="hw-step" style={{ transitionDelay: `${i * 0.08}s` }}>
+              <span className="hw-num">{String(i + 1).padStart(2, '0')}</span>
+              <div className="hw-row">
+                <span className="hw-ic">
+                  <svg viewBox="0 0 24 24" width="38" height="38" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                    {ICONS[kindFor(s.title, i)]}
+                  </svg>
+                </span>
+                {i < steps.length - 1 && <span className="hw-line" aria-hidden />}
+              </div>
+              <h3 className="hw-name">{s.title}</h3>
+              {s.text?.trim() && <p className="hw-text">{s.text}</p>}
+            </li>
+          ))}
+        </ol>
       </div>
-
-      <ol className="head-gap grid grid-cols-1 overflow-hidden rounded-[calc(28px*var(--rk))] border border-line sm:grid-cols-2 xl:grid-cols-4">
-        {steps.map(({ title, text, kind }, i) => (
-          <li
-            key={title}
-            data-reveal={i}
-            onMouseEnter={() => setHover(i)}
-            onMouseLeave={() => setHover(-1)}
-            className="group relative flex flex-col border-line bg-[radial-gradient(120%_70%_at_30%_0%,color-mix(in_oklab,var(--accent2)_12%,transparent),transparent_70%)] p-7 max-sm:border-b sm:max-xl:[&:nth-child(-n+2)]:border-b sm:[&:nth-child(odd)]:border-r md:p-9 xl:border-r xl:last:border-r-0"
-          >
-            <div className="flex items-start justify-between">
-              <StepIcon kind={kind} active={hover === i} />
-              <span className="font-mono text-[13px] tracking-[0.08em] text-muted transition-colors group-hover:text-accent">0{i + 1}</span>
-            </div>
-            <h3 className="h-card mt-9">{title}</h3>
-            <p className="body-sm mt-3 max-w-[34ch]">{text}</p>
-          </li>
-        ))}
-      </ol>
-    </Section>
+      <div className="hw-foot" aria-hidden>
+        <img src={`${base}kathmandu-skyline.webp`} alt="" loading="lazy" />
+        <span className="hw-wave" />
+        <span className="hw-wave2" />
+      </div>
+    </section>
   );
 }

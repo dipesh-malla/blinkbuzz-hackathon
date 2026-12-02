@@ -205,7 +205,7 @@ export default function EventPageAdmin() {
         </F>
       </Block>
 
-      <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page (a ticked one still stays hidden while it has no content). Pick each section's background so neighbours contrast: deep green, near-black, cream or orange." {...block('sections')}>
+      <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page (a ticked one still stays hidden while it has no content). Pick each section's background so neighbours contrast: deep forest, forest green, warm ivory, soft sage or orange." {...block('sections')}>
         <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
           {HOME_SECTIONS.map((s) => {
             const on = !(d.hidden ?? []).includes(s.id);
@@ -229,7 +229,7 @@ export default function EventPageAdmin() {
                     <select
                       aria-label={`${s.label} background`}
                       className="mt-2 h-8 w-full rounded-lg border border-line bg-bg px-2 text-[12.5px]"
-                      value={d.tones?.[s.id] || DEFAULT_TONES[s.id] || 'dark'}
+                      value={({ cream: 'ivory', black: 'forest' } as Record<string, string>)[d.tones?.[s.id] ?? ''] ?? (d.tones?.[s.id] || DEFAULT_TONES[s.id] || 'dark')}
                       onChange={(x) => setD({ tones: { ...(d.tones ?? {}), [s.id]: x.target.value } })}
                     >
                       {TONES.map((t) => (
@@ -271,8 +271,32 @@ export default function EventPageAdmin() {
         {text('statCaveat', 'Caveat (e.g. One study in one city, not a national figure)', { wide: true })}
       </Block>
 
-      <Block title="Who can join" shown={!!d.eligibility?.some((x) => has(x.text))} hint="The fee line is added under this list automatically." {...block('who')}>
-        {lines('eligibility', 'One line per rule', 'e.g. No programming experience needed')}
+      <Block title="Who can join" shown={!!d.eligibility?.some((x) => has(x.text))} hint="Dark band with the students photo: headline and text on the left, these points in a card on the right." {...block('who')}>
+        {text('whoTitle', 'Headline (last word turns orange)', { wide: true, placeholder: 'Your background doesn’t define your potential.' })}
+        {text('whoLead', 'Text under the headline (empty = the audience line)', { area: 3, wide: true, placeholder: 'For Grade 11 and 12 students in Nepal.\nNo programming experience is required.' })}
+        <F label="Photo beside the headline (wide, students working together)" wide>
+          <div className="flex flex-wrap items-center gap-3">
+            <input className="field h-11 min-w-0 flex-1" placeholder="Empty = the built-in students photo" value={d.whoImage ?? ''} onChange={(x) => setD({ whoImage: x.target.value })} />
+            <label className="btn btn-ghost h-11 cursor-pointer px-4 text-[13px]">
+              Upload photo
+              <input
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={async (x) => {
+                  const f = x.target.files?.[0];
+                  if (!f) return;
+                  try {
+                    setD({ whoImage: await uploadFile(f, 'site') });
+                  } catch (err) {
+                    setMsg((err as Error).message);
+                  }
+                }}
+              />
+            </label>
+          </div>
+        </F>
+        {lines('eligibility', 'Points in the card on the right (one line each)', 'e.g. Solo applicants can be matched with a team.')}
       </Block>
 
       <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="Coloured cards with a moving picture: use them for the skills students build, or for challenge areas once you want to reveal them. The AI / FinTech tracks in the 3D brain are separate (Tracks tab)." {...block('challenges')}>
@@ -307,7 +331,9 @@ export default function EventPageAdmin() {
         </F>
       </Block>
 
-      <Block title="How it works" shown={true} hint="Empty = the four standard steps." {...block('steps')}>
+      <Block title="How it works" shown={true} hint="Empty steps = Register, Get confirmed, Build, Showcase. The icon follows each step's name." {...block('steps')}>
+        {text('howTitle', 'Headline (empty = “From sign-up to stage in four steps.”)', { wide: true })}
+        {text('howLead', 'Line under it', { wide: true, placeholder: 'A simple journey. A big opportunity.' })}
         <F label="Steps" wide>
           <Repeater value={d.steps ?? []} onChange={(v) => setD({ steps: v })} blank={{ title: '', text: '' }} fields={[{ key: 'title', label: 'Step', placeholder: 'Register' }, { key: 'text', label: 'What happens' }]} />
         </F>

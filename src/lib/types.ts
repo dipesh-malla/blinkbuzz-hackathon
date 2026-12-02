@@ -57,6 +57,12 @@ export type EditionDetails = {
   challenges?: { name: string; text: string; color: string; visual: string }[];
   /** home-page sections switched off in Admin → Event page */
   hidden?: string[];
+  whoTitle?: string;
+  whoLead?: string;
+  /** picture beside "Who can join", e.g. /who-students.webp or an uploaded URL */
+  whoImage?: string;
+  howTitle?: string;
+  howLead?: string;
   /** background mood per home section: dark | cream | orange | black */
   tones?: Record<string, string>;
   challengeIntro?: string;

@@ -21,7 +21,7 @@ const KEY_BLOCKS = [1, 9, 10, 11, 12];
 /** top-face centre of each key block, and where its label sits */
 const TOP: Record<number, [number, number]> = { 1: [226, 476], 9: [868, 262], 10: [740, 184], 11: [900, 166], 12: [995, 112] };
 const CALL: Record<number, [number, number]> = { 1: [120, 660], 9: [720, 560], 10: [560, 80], 11: [1168, 250], 12: [1080, 40] };
-const COLOR: Record<number, string> = { 1: '#5fd3a6', 9: '#f3e3b5', 10: '#ffd36b', 11: '#ffb347', 12: '#ff8a00' };
+const COLOR: Record<number, string> = { 1: '#5fd3a6', 9: '#f3e3b5', 10: '#ffd36b', 11: '#ffb347', 12: '#ff851b' };
 
 const isISO = (s: string) => /^\d{4}-\d{2}-\d{2}/.test(s);
 const today = () => new Date(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' }));
@@ -133,7 +133,7 @@ export default function KeyDatesTimeline() {
                   </filter>
                 </defs>
                 {nextIdx >= 0 && (
-                  <ellipse className="kd-bglow" cx={TOP[KEY_BLOCKS[nextIdx]][0]} cy={TOP[KEY_BLOCKS[nextIdx]][1] + 70} rx="90" ry="140" fill="#ff8a00" filter="url(#kd-blur)" />
+                  <ellipse className="kd-bglow" cx={TOP[KEY_BLOCKS[nextIdx]][0]} cy={TOP[KEY_BLOCKS[nextIdx]][1] + 70} rx="90" ry="140" fill="#ff851b" filter="url(#kd-blur)" />
                 )}
                 <image href={`${import.meta.env.BASE_URL}key-dates-timeline.webp`} x="0" y="0" width={IMG_W} height={IMG_H} />
                 {BLOCKS.map(([x, y, fs], i) =>
@@ -167,11 +167,11 @@ export default function KeyDatesTimeline() {
                 {items.map((t, k) => {
                   const b = KEY_BLOCKS[k];
                   const [tx, ty] = TOP[b];
-                  const c = k === nextIdx ? '#ff8a00' : COLOR[b];
+                  const c = k === nextIdx ? '#ff851b' : COLOR[b];
                   return (
                     <g key={`h${k}`} className={`kd-hot ${k === nextIdx ? 'is-next' : ''}`} data-k={k} tabIndex={0} aria-label={`${isISO(t.date) ? formatDate(t.date) : t.date}: ${split(t.label)[0]}`}>
                       <ellipse className="kd-glow" cx={tx} cy={ty + 50} rx="80" ry="120" fill={c} filter="url(#kd-blur)" />
-                      <ellipse className="kd-ring" cx={tx} cy={ty} rx="58" ry="32" fill="none" stroke="#ff8a00" strokeWidth="3" />
+                      <ellipse className="kd-ring" cx={tx} cy={ty} rx="58" ry="32" fill="none" stroke="#ff851b" strokeWidth="3" />
                       <ellipse cx={tx} cy={ty + 14} rx="46" ry="44" fill="transparent" />
                     </g>
                   );
@@ -182,7 +182,7 @@ export default function KeyDatesTimeline() {
                   const [dx, dy] = CALL[b];
                   const nx = k === nextIdx;
                   const past = isISO(t.date) && daysTo(t.date) < 0;
-                  const c = nx ? '#ff8a00' : COLOR[b];
+                  const c = nx ? '#ff851b' : COLOR[b];
                   const [title, sub] = split(t.label);
                   const w = nx ? 276 : 250;
                   const h = nx ? 100 : 84;
@@ -195,7 +195,7 @@ export default function KeyDatesTimeline() {
                       </text>
                       {nx && (
                         <>
-                          <rect x={dx - 16 + w - 70} y={dy - 12} width="56" height="22" rx="11" fill="#ff8a00" />
+                          <rect x={dx - 16 + w - 70} y={dy - 12} width="56" height="22" rx="11" fill="#ff851b" />
                           <text x={dx - 16 + w - 42} y={dy + 3} textAnchor="middle" className="kd-c-badge">
                             NEXT
                           </text>
