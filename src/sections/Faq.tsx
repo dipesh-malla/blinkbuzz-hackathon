@@ -9,12 +9,18 @@ export default function Faq() {
 
   return (
     <Section id="faq" tag="Questions">
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+      <div className="fq">
+        <div className="fq-head">
           <h2 data-reveal className="h-section">
-            Before you <span className="text-muted">register.</span>
+            Before you{' '}
+            <span className="thr">
+              register.
+              <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+                <path d="M4 14 C 90 4, 210 3, 296 10" />
+              </svg>
+            </span>
           </h2>
-          <p data-reveal className="lead mt-5 max-w-[36ch]">
+          <p data-reveal className="lead mt-5">
             Something not covered? Write to{' '}
             <a className="link-draw text-ink" href={`mailto:${contactEmail}`}>
               {contactEmail}
@@ -22,7 +28,7 @@ export default function Faq() {
             .
           </p>
         </div>
-        <ul className="glass rounded-[calc(28px*var(--rk))] px-5 md:px-8 lg:col-span-7">
+        <ul className="fq-list">
           {faqs.map((f, i) => {
             const isOpen = open === f.id;
             return (

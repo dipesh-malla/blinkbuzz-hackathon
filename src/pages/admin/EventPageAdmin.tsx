@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Edition, EditionDetails, FeePolicy } from '../../lib/types';
-import { feePolicyText } from '../../lib/data';
+import { feePolicyText, fillTokens } from '../../lib/data';
 import { useSite } from '../../lib/store';
 import { ErrorLine, F, Pill, Repeater, saveRow, Toggle, uploadFile, useTable } from './kit';
 import { DEFAULT_TONES, FIXED_TONE, HOME_SECTIONS, TONES } from '../../sections/EventInfo';
@@ -256,9 +256,12 @@ export default function EventPageAdmin() {
       </Block>
 
       <p className="rounded-xl border border-accent/30 bg-accent/[0.06] px-4 py-3 text-[13.5px] leading-relaxed">
-        <b>Keep numbers in one place.</b> In any text below (and in FAQs) type a token instead of a number, and it follows Key details everywhere:{' '}
-        <code>{'{fee}'}</code> NPR 3,000 · <code>{'{fee_rule}'}</code> when it’s paid · <code>{'{team}'}</code> 3–4 · <code>{'{grades}'}</code> Grade 11 and Grade 12 · <code>{'{hours}'}</code> 9 · <code>{'{hours_word}'}</code> nine ·{' '}
-        <code>{'{Hours_word}'}</code> Nine · <code>{'{date}'}</code> event day · <code>{'{closes}'}</code> deadline · <code>{'{venue}'}</code> · <code>{'{prize_pool}'}</code> · <code>{'{places}'}</code>
+        <b>Keep numbers in one place.</b> In any text below (and in FAQs) type a token instead of a number, and it follows Key details everywhere. Now:{' '}
+        {['fee', 'fee_rule', 'team', 'grades', 'hours', 'hours_word', 'Hours_word', 'date', 'closes', 'venue', 'prize_pool', 'places'].map((k) => (
+          <span key={k} className="mr-2 inline-block">
+            <code className="text-accent">{`{${k}}`}</code> → {fillTokens(`{${k}}`, e) || '—'}
+          </span>
+        ))}
       </p>
 
       <Block title="Name and tagline" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
@@ -306,7 +309,7 @@ export default function EventPageAdmin() {
         {lines('eligibility', 'Points in the card on the right (one line each)', 'e.g. Solo applicants can be matched with a team.')}
       </Block>
 
-      <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="“The experience” band: dark with a 3D light bulb and six light cards. Each card's picture follows its name (think → magnifier, solutions → bulb, together → people, test → laptop, pitch → megaphone, pressure → stopwatch). In the heading, wrap words in *stars* to make them orange." {...block('challenges')}>
+      <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="What you’ll gain: six equal white cards on sage with one icon family; the icon follows each skill’s name. In the heading, wrap words in *stars* to underline them with the orange thread." {...block('challenges')}>
         {text('challengeTitle', 'Heading (*stars* = orange)', { placeholder: 'More than a competition. A test of *what you can do.*' })}
         {text('challengeTag', 'Small label above the heading (also the menu name)', { placeholder: 'The experience' })}
         {text('challengeLabel', 'Word on each card (Skill → “Skill 01”)', { placeholder: 'Skill' })}
@@ -334,6 +337,50 @@ export default function EventPageAdmin() {
             <button type="button" className="text-[14px] text-accent hover:underline" onClick={() => setD({ challenges: [...(d.challenges ?? []), { name: '', text: '', color: '#ff8a00', visual: 'idea' }] })}>
               + Add card
             </button>
+          </div>
+        </F>
+      </Block>
+
+      <Block title="Event experience photos" shown={!!d.moments?.some((m) => has(m.image))} hint="A forest-green photo collage with short captions (research, building, mentors, presenting). It stays hidden until you add at least one real photo. Use real event or student photos only." {...block('moments')}>
+        {text('momentsTag', 'Small label', { placeholder: 'The day itself' })}
+        {text('momentsTitle', 'Heading', { placeholder: 'Research. Build. Test. Present.' })}
+        <F label="Photos (up to 4; the first is shown largest)" wide>
+          <div className="space-y-2">
+            {(d.moments ?? []).map((m, i) => {
+              const upd = (p: Partial<typeof m>) => setD({ moments: (d.moments ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              return (
+                <div key={i} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_1.4fr_1.2fr_auto_auto]">
+                  <input className="field h-11" placeholder="Caption title, e.g. Research" aria-label="Caption title" value={m.title} onChange={(x) => upd({ title: x.target.value })} />
+                  <input className="field h-11" placeholder="One short line" aria-label="Caption line" value={m.text} onChange={(x) => upd({ text: x.target.value })} />
+                  <input className="field h-11" placeholder="Photo URL (or upload)" aria-label="Photo URL" value={m.image} onChange={(x) => upd({ image: x.target.value })} />
+                  <label className="btn btn-ghost h-11 cursor-pointer px-4 text-[13px]">
+                    Upload
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (x) => {
+                        const f = x.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          upd({ image: await uploadFile(f, 'site') });
+                        } catch (err) {
+                          setMsg((err as Error).message);
+                        }
+                      }}
+                    />
+                  </label>
+                  <button type="button" className="btn btn-ghost h-11 px-4 text-[13px]" onClick={() => setD({ moments: (d.moments ?? []).filter((_, j) => j !== i) })}>
+                    Remove
+                  </button>
+                </div>
+              );
+            })}
+            {(d.moments ?? []).length < 4 && (
+              <button type="button" className="text-[14px] text-accent hover:underline" onClick={() => setD({ moments: [...(d.moments ?? []), { title: '', text: '', image: '' }] })}>
+                + Add photo
+              </button>
+            )}
           </div>
         </F>
       </Block>

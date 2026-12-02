@@ -5,9 +5,10 @@ import { settingOn, useSite } from '../lib/store';
 import { filledDetails } from '../lib/data';
 
 const links = [
-  { id: 'challenges', label: 'Challenges' },
-  { id: 'tracks', label: 'Tracks' },
+  { id: 'who', label: 'Who can join' },
   { id: 'how', label: 'How it works' },
+  { id: 'challenges', label: 'What you’ll gain' },
+  { id: 'tracks', label: 'Tracks' },
   { id: 'judging', label: 'Judging' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'faq', label: 'FAQ' },

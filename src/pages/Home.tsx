@@ -15,6 +15,7 @@ import Register from '../sections/Register';
 import Footer from '../sections/Footer';
 import { About, Challenges, Contact, FactsStrip, Judging, PartnerWithUs, Prizes, RegisterBand, Safety, Schedule, useShown, useTone, WhoCanJoin } from '../sections/EventInfo';
 import KeyDatesTimeline from '../sections/KeyDatesTimeline';
+import Moments from '../sections/Moments';
 import { SectionsSkeleton } from '../components/Skeleton';
 import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
@@ -99,10 +100,11 @@ export default function Home() {
           <>
             {show('facts') && <FactsStrip />}
             {show('about') && T('about', <About />)}
-            {show('challenges') && T('challenges', <Challenges />)}
+            {show('who') && <WhoCanJoin waveTo={show('how') ? '#0b1913' : undefined} />}
+            {show('how') && <HowItWorks gl={gl} />}
+            {show('challenges') && <Challenges />}
             {show('tracks') && T('tracks', <Tracks />)}
-            {show('who') && T('who', <WhoCanJoin waveTo={show('how') ? '#f4f2e9' : undefined} />)}
-            {show('how') && T('how', <HowItWorks gl={gl} />)}
+            {show('moments') && <Moments />}
             {show('dates') && <KeyDatesTimeline />}
             {show('schedule') && T('schedule', <Schedule />)}
             {show('judging') && T('judging', <Judging />)}
@@ -111,11 +113,11 @@ export default function Home() {
             {show('orbit') && <Editions />}
             {show('showcase') && T('showcase', <Showcase />)}
             {settingOn(settings.showGallery) && <Gallery />}
-            {show('cta') && <RegisterBand />}
-            {show('register') && <Register gl={gl} />}
             {show('faq') && T('faq', <Faq />)}
             {show('sponsors') && T('sponsors', <Sponsors />)}
             {show('partner') && T('partner', <PartnerWithUs />)}
+            {show('cta') && <RegisterBand />}
+            {show('register') && <Register gl={gl} />}
             {show('contact') && T('contact', <Contact />)}
           </>
         )}

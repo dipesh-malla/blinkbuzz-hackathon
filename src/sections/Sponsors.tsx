@@ -421,12 +421,6 @@ export default function Sponsors() {
 
   const ringA: Card[] = pool.filter((s) => s.tier === 'sponsor').map((s) => ({ key: s.id, tier: s.tier, sponsor: s }));
   const ringB: Card[] = pool.filter((s) => s.tier === 'partner' || s.tier === 'community').map((s) => ({ key: s.id, tier: s.tier, sponsor: s }));
-  const open = (t: SponsorTier, k: number): Card[] =>
-    Array.from({ length: k }, (_, i) => ({
-      key: `o-${t}-${i}`,
-      tier: t,
-      sponsor: null,
-    }));
 
   const [form, setForm] = useState<{ open: boolean; tier?: RequestTier }>({
     open: false,
@@ -462,25 +456,26 @@ export default function Sponsors() {
         </div>
       )}
 
-      {(showRingA || showRingB) && (
+      {/* logo rings only once real logos exist (no empty placeholder rows) */}
+      {((showRingA && ringA.length > 0) || (showRingB && ringB.length > 0)) && (
         <div className="mt-20 space-y-4">
-          {showRingA && (
+          {showRingA && ringA.length > 0 && (
             <>
               <p data-reveal className="eyebrow text-center">
                 {ringALabel}
               </p>
               <div data-reveal>
-                <Ring items={ringA.length ? ringA : open('sponsor', 4)} label={ringALabel} />
+                <Ring items={ringA} label={ringALabel} />
               </div>
             </>
           )}
-          {showRingB && (
+          {showRingB && ringB.length > 0 && (
             <>
               <p data-reveal className={`eyebrow text-center ${showRingA ? 'pt-6' : ''}`}>
                 {ringBLabel}
               </p>
               <div data-reveal>
-                <Ring items={ringB.length ? ringB : [...open('partner', 2), ...open('community', 2)]} reverse label={ringBLabel} />
+                <Ring items={ringB} reverse label={ringBLabel} />
               </div>
             </>
           )}

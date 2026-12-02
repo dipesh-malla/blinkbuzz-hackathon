@@ -58,6 +58,10 @@ export type EditionDetails = {
   /** home-page sections switched off in Admin → Event page */
   hidden?: string[];
   whoTitle?: string;
+  /** Event experience photo strip: hidden until a photo is added */
+  moments?: { title: string; text: string; image: string; alt?: string }[];
+  momentsTag?: string;
+  momentsTitle?: string;
   /** lines under the registration band headline */
   ctaLead?: string;
   whoLead?: string;

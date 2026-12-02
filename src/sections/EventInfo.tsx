@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Section } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, feePolicyText, filledDetails, formatDate, teamLabel } from '../lib/data';
+import { feeLabel, feePolicyText, filledDetails, fillTokens, formatDate, teamLabel } from '../lib/data';
 import { scrollToId } from '../hooks/useSmoothScroll';
 import Experience from './Experience';
 import type { EditionDetails } from '../lib/types';
@@ -117,7 +117,9 @@ function IconCard({ icon, text, i, sub }: { icon: string; text: string; i: numbe
 }
 
 const cols = (n: number) => ['', 'lg:grid-cols-1', 'lg:grid-cols-2', 'lg:grid-cols-3', 'lg:grid-cols-4', 'lg:grid-cols-5', 'lg:grid-cols-3'][Math.min(n, 6)];
-const daysTo = (iso: string) => Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+/** Whole calendar days from today to a date, both counted in Asia/Kathmandu (matches the key-dates timeline). */
+const nptDay = (d: Date | string) => Date.parse(new Date(d).toLocaleDateString('en-CA', { timeZone: 'Asia/Kathmandu' }));
+const daysTo = (iso: string) => Math.round((nptDay(iso) - nptDay(new Date())) / 86400000);
 
 /* ── sections ──────────────────────────────────────────────────────── */
 
@@ -158,98 +160,75 @@ export function FactsStrip() {
   );
 }
 
-/** A ring that fills to the figure when it is a percentage. */
-function Ring({ value }: { value: number }) {
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  return (
-    <svg viewBox="0 0 120 120" className="h-28 w-28 -rotate-90" aria-hidden>
-      <circle cx="60" cy="60" r={r} fill="none" stroke="color-mix(in oklab, var(--ink) 12%, transparent)" strokeWidth="9" />
-      <circle cx="60" cy="60" r={r} fill="none" stroke="url(#ringg)" strokeWidth="9" strokeLinecap="round" strokeDasharray={`${(Math.min(value, 100) / 100) * c} ${c}`} />
-      <defs>
-        <linearGradient id="ringg" x1="0" x2="1">
-          <stop offset="0" stopColor="var(--accent)" />
-          <stop offset="1" stopColor="var(--accent2)" />
-        </linearGradient>
-      </defs>
-    </svg>
-  );
-}
 
 /** About + why it matters. */
-export function About() {
-  const { brand } = useSite();
-  const d = useDetails();
-  if (!has(d.about) && !has(d.statFigure)) return null;
-  const pct = parseFloat((d.statFigure ?? '').replace(',', '.'));
+/** Small section label used across the page: orange dot + caps. */
+export function Kicker({ children, tone = 'light' }: { children: ReactNode; tone?: 'light' | 'dark' }) {
   return (
-    <Section id="about" tag={`About ${brand}`}>
-      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          {has(d.fullName) && (
-            <p data-reveal className="flex flex-wrap items-center gap-2 font-mono text-[12px] uppercase tracking-[0.1em]">
-              {brand.split('').map((ch, i) => (
-                <span key={i} className="grid h-7 w-7 place-items-center rounded-md border border-accent/50 bg-accent/10 text-accent">
-                  {ch}
-                </span>
-              ))}
-              <span className="ml-1 text-muted">{d.fullName}</span>
-            </p>
-          )}
-          <h2 data-reveal className="h-section mt-6">
-            {has(d.tagline) ? (
-              <>
-                {d.tagline!.split(' ').slice(0, -1).join(' ')} <span className="grad-text">{d.tagline!.split(' ').at(-1)}</span>
-              </>
-            ) : (
-              'Why we run it.'
-            )}
-          </h2>
-          {has(d.about) &&
-            d.about!.split(/\n{2,}/).map((p, i) => (
-              <p key={i} data-reveal className={`mt-6 max-w-[60ch] ${i === 0 ? 'text-[19px] leading-relaxed text-ink/90' : 'lead'}`}>
-                {p}
-              </p>
-            ))}
-          {has(d.disclaimer) && (
-            <p data-reveal className="mt-8 flex max-w-[60ch] items-start gap-3 rounded-2xl border border-accent/30 bg-accent/[0.06] p-4 text-[14.5px] text-ink/85">
-              <Icon name="shield" className="mt-0.5 shrink-0 text-accent" />
-              {d.disclaimer}
-            </p>
-          )}
-        </div>
-        {has(d.statFigure) && (
-          <aside data-reveal className="glass relative flex flex-col justify-between overflow-hidden rounded-[calc(28px*var(--rk))] p-7 md:p-9 lg:col-span-5">
-            <span className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-accent opacity-15 blur-3xl" aria-hidden />
-            <p className="tag">Why it matters</p>
-            <div className="mt-8 flex items-center gap-6">
-              {d.statFigure!.includes('%') && !Number.isNaN(pct) && <Ring value={pct} />}
-              <p className="grad-text text-[clamp(56px,6.5vw,96px)] font-semibold leading-none tracking-[-0.04em]">{d.statFigure}</p>
-            </div>
-            <p className="mt-6 text-[17px] leading-relaxed text-ink/85">{d.statText}</p>
-            <div className="mt-8 border-t border-line pt-4 text-[13px] text-muted">
-              {has(d.statSource) && <p>Source: {d.statSource}</p>}
-              {has(d.statCaveat) && <p className="mt-1">{d.statCaveat}</p>}
-            </div>
-          </aside>
-        )}
-      </div>
-    </Section>
+    <p className={`kk ${tone === 'dark' ? 'kk--dark' : ''}`}>
+      <i aria-hidden />
+      {children}
+    </p>
   );
 }
-
-/** Highlight the last `n` words of a headline in orange. */
-function Hl({ text, n = 1 }: { text: string; n?: number }) {
+/** The orange thread: a hand-drawn underline that recurs under key words. */
+export function Thread({ children }: { children: ReactNode }) {
+  return (
+    <span className="thr">
+      {children}
+      <svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden>
+        <path d="M4 14 C 90 4, 210 3, 296 10" />
+      </svg>
+    </span>
+  );
+}
+/** "A test of *what you can do.*" → starred part on the thread; no stars → last word. */
+export function Accent({ text }: { text: string }) {
+  const parts = text.split('*');
+  if (parts.length >= 3) return <>{parts.map((p, i) => (i % 2 ? <Thread key={i}>{p}</Thread> : <span key={i}>{p}</span>))}</>;
   const w = text.trim().split(/\s+/);
-  const k = Math.max(w.length - n, 0);
   return (
     <>
-      {w.slice(0, k).join(' ')} <span className="wj-hl">{w.slice(k).join(' ')}</span>
+      {w.slice(0, -1).join(' ')} <Thread>{w.at(-1)}</Thread>
     </>
   );
 }
 
-/** Who can join: one wide photo band (students in the middle, plain green left and right), headline on the left, eligibility card on the right, curved edge into the next section. */
+/** About: a centred editorial statement on ivory, with the figure that explains why it matters. */
+export function About() {
+  const { brand } = useSite();
+  const d = useDetails();
+  if (!has(d.about) && !has(d.statFigure)) return null;
+  return (
+    <section id="about" className="ab">
+      <div className="wrap ab-in">
+        <Kicker>About {brand}</Kicker>
+        <h2 data-reveal className="ab-title">
+          {has(d.tagline) ? <Accent text={d.tagline!} /> : 'Why we run it.'}
+        </h2>
+        {has(d.fullName) && <p className="ab-full">{d.fullName}</p>}
+        {has(d.about) &&
+          d.about!.split(/\n{2,}/).map((p, i) => (
+            <p key={i} data-reveal className="ab-text">
+              {p}
+            </p>
+          ))}
+        {has(d.statFigure) && (
+          <figure data-reveal className="ab-stat">
+            <b>{d.statFigure}</b>
+            <figcaption>
+              {d.statText}
+              {has(d.statSource) && <small>Source: {d.statSource}</small>}
+            </figcaption>
+          </figure>
+        )}
+        {has(d.disclaimer) && <p className="ab-note">{d.disclaimer}</p>}
+      </div>
+    </section>
+  );
+}
+
+/** Who can join (ivory): student photo with two floating facts on the left, headline + compact eligibility rows on the right; a soft curve and the orange thread lead into How it works. */
 export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   const { current: e } = useSite();
   const d = useDetails();
@@ -257,49 +236,54 @@ export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   if (!e || !items.length) return null;
   const title = has(d.whoTitle) ? d.whoTitle! : 'Your background doesn’t define your potential.';
   const lead = has(d.whoLead) ? d.whoLead! : e.audience;
-  const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-band.webp'}`;
+  const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-students.webp'}`;
+  const team = teamLabel(e.team_min, e.team_max).replace(' members', '');
+  const grades = fillTokens('{grades}', e).replace(/Grade (\d+) and Grade (\d+)/, 'Grade $1–$2');
   return (
-    <section id="who" className={`wj ${waveTo ? 'has-wave' : ''}`}>
-      <img className="wj-band" src={img} alt="Students working together on a laptop" loading="lazy" decoding="async" />
-      <div className="wj-in">
-        <div className="wj-left">
-          <p className="wj-label">Who can join ?</p>
-          <h2 className="wj-title">
-            <Hl text={title} />
+    <section id="who" className={`wc ${waveTo ? 'has-wave' : ''}`}>
+      <div className="wrap wc-grid">
+        <figure className="wc-photo" data-reveal>
+          <span className="wc-ring" aria-hidden />
+          <img src={img} alt="Students working together on a laptop" width={728} height={550} loading="lazy" decoding="async" />
+          <span className="wc-chip wc-chip--a">
+            <Icon name="cap" size={18} />
+            {grades}
+          </span>
+          <span className="wc-chip wc-chip--b">
+            <Icon name="users" size={18} />
+            Teams of {team}
+          </span>
+        </figure>
+        <div className="wc-text">
+          <Kicker>Who can join</Kicker>
+          <h2 data-reveal className="wc-title">
+            <Accent text={title} />
           </h2>
-          {has(lead) && <p className="wj-lead">{lead}</p>}
-          <div className="wj-btns">
-            <a href="#register" className="wj-cta" onClick={(x) => (x.preventDefault(), scrollToId('register'))}>
-              Join the Challenge
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M7 17L17 7M9 7h8v8" />
-              </svg>
-            </a>
-            <a href="#how" className="wj-more" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
-              <span>
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
-                  <path d="M7 4l13 8-13 8z" />
-                </svg>
-              </span>
-              Learn More
-            </a>
-          </div>
+          {has(lead) && (
+            <p data-reveal className="wc-lead">
+              {lead}
+            </p>
+          )}
+          <ul className="wc-list">
+            {items.map((t, i) => (
+              <li key={i} data-reveal={i % 3}>
+                <Icon name={iconFor(t)} size={20} />
+                <span>{t}</span>
+              </li>
+            ))}
+          </ul>
+          <a href="#how" className="wc-next" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
+            See how it works
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              <path d="M12 5v14M6 13l6 6 6-6" />
+            </svg>
+          </a>
         </div>
-        <ul className="wj-card">
-          {items.map((t, i) => (
-            <li key={i}>
-              <span className="wj-ic">
-                <Icon name={iconFor(t)} size={24} />
-              </span>
-              <span>{t}</span>
-            </li>
-          ))}
-        </ul>
       </div>
       {waveTo && (
-        <svg className="wj-wave" viewBox="0 0 1536 90" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6 V90 H0Z" fill={waveTo} />
-          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6" fill="none" stroke="rgba(255,133,27,.45)" strokeWidth="1.5" />
+        <svg className="wc-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 80 C 300 20, 640 120, 1000 70 S 1320 30, 1440 50 V120 H0Z" fill={waveTo} />
+          <path className="wc-wave-line" d="M0 80 C 300 20, 640 120, 1000 70 S 1320 30, 1440 50" fill="none" />
         </svg>
       )}
     </section>
@@ -681,95 +665,62 @@ export function Safety() {
 }
 
 /** A full-width call to register, with the days left. */
-const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
-
-/** Climber on the summit at sunset (picture from the design, public/summit.webp). */
-function Summit() {
-  return (
-    <div className="rb-art" aria-hidden>
-      <img src={`${import.meta.env.BASE_URL}summit.webp`} alt="" loading="lazy" decoding="async" />
-    </div>
-  );
-}
-
-/** Registration band, just above the form: big promise, three facts, deadline bar, register button. */
+/** Registration (deep forest): one contained ivory panel with the promise, the conditions and one orange button. */
 export function RegisterBand() {
   const { current: e } = useSite();
   const d = useDetails();
   if (!e?.registration_open) return null;
   const left = e.registration_closes ? daysTo(e.registration_closes) : null;
   const tag = (has(d.tagline) ? d.tagline! : 'From pressure to possibility').replace(/[.\s]+$/, '');
-  const w = tag.split(/\s+/);
-  const last = w.pop() ?? '';
-  const line2 = w.length > 1 ? w.pop() : '';
   const hoursN = parseInt(d.hours ?? '', 10) || 9;
-  const lead = has(d.ctaLead)
-    ? d.ctaLead!
-    : `Bring your team. Take on a real-world challenge.\nTurn ${NUM_WORDS[hoursN] ?? hoursN} hours of pressure into something meaningful.`;
+  const lead = has(d.ctaLead) ? d.ctaLead! : 'Bring your team. Take on a real-world challenge.';
   const team = e.team_min === e.team_max ? `${e.team_min}` : `${e.team_min}–${e.team_max}`;
   const freeToApply = e.fee_policy === 'after_selection' || !e.fee_npr;
   const fee = `NPR ${e.fee_npr.toLocaleString('en-IN')}`;
-  const feeNote = !e.fee_npr
-    ? 'No fee for teams.'
-    : e.fee_policy === 'after_selection'
-      ? `${fee} per team, payable only after selection.`
-      : feePolicyText(e.fee_npr, e.fee_policy);
-  const stats = [
-    { icon: 'users', big: team, small: 'Members per team' },
-    { icon: 'clock', big: String(hoursN).padStart(2, '0'), small: 'Hours to build' },
-    freeToApply ? { icon: 'star', big: 'FREE', small: 'To apply' } : { icon: 'ticket', big: fee, small: 'Per team' },
+  const feeNote = !e.fee_npr ? 'No fee for teams.' : e.fee_policy === 'after_selection' ? `${fee} per team, paid only after your team is selected.` : feePolicyText(e.fee_npr, e.fee_policy);
+  const facts = [
+    { icon: 'users', big: team, small: 'students per team' },
+    { icon: 'clock', big: String(hoursN), small: 'hours to build' },
+    freeToApply ? { icon: 'check', big: 'Free', small: 'to apply' } : { icon: 'ticket', big: fee, small: 'per team' },
   ];
   return (
-    <section id="cta" className="rb">
-      <Summit />
-      <svg className="rb-curves" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden>
-        <path d="M0 0H190C120 40 60 110 0 190Z" fill="#ff851b" />
-        <path d="M0 150C70 80 140 30 230 0" stroke="#ff851b" strokeWidth="2" fill="none" opacity=".5" />
-        <path d="M0 700C130 750 300 778 520 790C320 798 140 785 0 770Z" fill="#ff851b" opacity=".9" />
-        <path d="M1440 560C1330 660 1180 735 960 770C1180 760 1330 720 1440 690Z" fill="#ff851b" opacity=".95" />
-        <path d="M1440 470C1320 600 1170 700 960 780" stroke="#ff851b" strokeWidth="2" fill="none" opacity=".5" />
+    <section id="cta" className="rg">
+      <svg className="rg-thread" viewBox="0 0 1440 600" preserveAspectRatio="none" aria-hidden>
+        <path d="M-20 420 C 260 300, 420 520, 720 380 S 1180 200, 1460 300" />
       </svg>
-      <div className="wrap rb-in">
-        <p className="rb-pill">
-          <i />
-          Registration open
-        </p>
-        <h2 className="rb-title">
-          {w.join(' ')}
-          <br />
-          {line2} <span className="rb-hl">{last}.</span>
-        </h2>
-        <p className="rb-lead">{lead}</p>
-        <ul className="rb-stats">
-          {stats.map((s) => (
-            <li key={s.small}>
-              <Icon name={s.icon} size={34} />
-              <b>{s.big}</b>
-              <span>{s.small}</span>
-            </li>
-          ))}
-        </ul>
-        <div className="rb-bottom">
-          <div className="rb-deadline">
-            <span className="rb-cal">
-              <Icon name="calendar" size={26} />
-            </span>
-            <div className="rb-dl">
-              <span>Registration deadline</span>
-              <b>{e.registration_closes ? formatLong(e.registration_closes) : 'To be announced'}</b>
-            </div>
-            {left !== null && left >= 0 && (
-              <div className="rb-left">
-                <b>{left}</b>
-                <span>{left === 1 ? 'day' : 'days'} left to apply</span>
-              </div>
-            )}
-            <p className="rb-fee">{feeNote}</p>
+      <div className="wrap">
+        <div className="rg-panel" data-reveal>
+          <Kicker>Registration open</Kicker>
+          <h2 className="rg-title">
+            <Accent text={tag + '.'} />
+          </h2>
+          <p className="rg-lead">{lead}</p>
+          <ul className="rg-facts">
+            {facts.map((f) => (
+              <li key={f.small}>
+                <Icon name={f.icon} size={22} />
+                <b>{f.big}</b>
+                <span>{f.small}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="rg-terms">
+            <p>
+              <Icon name="calendar" size={18} />
+              Applications close <b>{e.registration_closes ? formatLong(e.registration_closes) : 'soon'}</b>
+              {left !== null && left >= 0 && (
+                <span className="rg-left">{left === 0 ? 'last day' : `${left} ${left === 1 ? 'day' : 'days'} left`}</span>
+              )}
+            </p>
+            <p>
+              <Icon name="cash" size={18} />
+              {feeNote}
+            </p>
           </div>
-          <button type="button" className="rb-btn" onClick={() => scrollToId('register')}>
+          <button type="button" className="rg-btn" onClick={() => scrollToId('register')}>
             Register your team
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d="M9 6l6 6-6 6" />
+              <path d="M5 12h14M13 6l6 6-6 6" />
             </svg>
           </button>
         </div>
@@ -919,11 +870,12 @@ export function Contact() {
 /* ── which sections the home page shows ────────────────────────────── */
 export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'facts', label: 'Facts strip', hint: 'date, place, fee… under the banner' },
-  { id: 'about', label: 'About & why it matters' },
-  { id: 'challenges', label: 'Challenge / skills cards' },
-  { id: 'tracks', label: 'Tracks (AI, FinTech…)', hint: 'the cards; the 3D brain in the banner always shows them' },
+  { id: 'about', label: 'About (centred statement)' },
   { id: 'who', label: 'Who can join' },
-  { id: 'how', label: 'How it works' },
+  { id: 'how', label: 'How it works (timeline)' },
+  { id: 'challenges', label: 'What you’ll gain (skills)' },
+  { id: 'tracks', label: 'Tracks (AI, FinTech…)', hint: 'the cards; the 3D brain in the banner always shows them' },
+  { id: 'moments', label: 'Event experience photos', hint: 'shows once you add a real photo' },
   { id: 'dates', label: 'Key dates' },
   { id: 'schedule', label: 'Event-day schedule' },
   { id: 'judging', label: 'Judging' },
@@ -931,11 +883,11 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'safety', label: 'Safety' },
   { id: 'orbit', label: 'Editions (planets)' },
   { id: 'showcase', label: 'Winning projects' },
-  { id: 'cta', label: 'Register banner', hint: 'with days left to apply' },
-  { id: 'register', label: 'Registration form' },
   { id: 'faq', label: 'FAQ' },
   { id: 'sponsors', label: 'Sponsors' },
   { id: 'partner', label: 'Partner with us' },
+  { id: 'cta', label: 'Registration panel', hint: 'deadline, fee and days left' },
+  { id: 'register', label: 'Registration form' },
   { id: 'contact', label: 'Contact' },
 ];
 export const TONES = [
@@ -946,11 +898,11 @@ export const TONES = [
   { id: 'orange', label: 'Orange' },
 ];
 /** sections with their own fixed look (3D views or a designed background) */
-export const FIXED_TONE = new Set(['facts', 'challenges', 'cta', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
-/** Forest & Citrus flow: dark hero → ivory → sage → photo band → ivory steps → dark dates → … → dark registration and footer */
+export const FIXED_TONE = new Set(['facts', 'who', 'how', 'challenges', 'moments', 'dates', 'prizes', 'orbit', 'cta', 'register']);
+/** Brief colour rhythm: deep forest hero → ivory → photo on ivory → deep forest timeline → sage skills → … → deep forest registration */
 export const DEFAULT_TONES: Record<string, string> = {
-  about: 'ivory', challenges: 'forest', tracks: 'dark', schedule: 'ivory', judging: 'forest',
-  safety: 'ivory', showcase: 'forest', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
+  about: 'ivory', tracks: 'ivory', schedule: 'ivory', judging: 'ivory',
+  safety: 'sage', showcase: 'forest', faq: 'ivory', sponsors: 'sage', partner: 'forest', contact: 'ivory',
 };
 /** old saved names → current ones */
 const TONE_ALIAS: Record<string, string> = { cream: 'ivory', black: 'forest' };
