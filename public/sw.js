@@ -7,7 +7,7 @@
  *  Google Fonts                   cached, refreshed in the background
  *  Supabase data, login, functions  never cached here (the app keeps its own fresh copy)
  */
-const VERSION = 'bb-v1';
+const VERSION = 'bb-v2';
 const PAGES = `${VERSION}-pages`;
 const ASSETS = `${VERSION}-assets`;
 const MEDIA = `${VERSION}-media`;
@@ -22,7 +22,7 @@ self.addEventListener('activate', (e) => {
     (async () => {
       const keys = await caches.keys();
       await Promise.all(keys.filter((k) => !k.startsWith(VERSION)).map((k) => caches.delete(k)));
-      if (self.registration.navigationPreload) await self.registration.navigationPreload.enable();
+      if (self.registration.navigationPreload) await self.registration.navigationPreload.disable();
       await self.clients.claim();
     })(),
   );
@@ -64,8 +64,9 @@ async function staleWhileRevalidate(req, name, max, event) {
 async function page(event) {
   const c = await caches.open(PAGES);
   const network = (async () => {
-    const pre = await event.preloadResponse;
-    const res = pre || (await fetch(event.request));
+    // always ask the server (a quick 304 when nothing changed), so a new deploy shows on the next visit
+    // instead of after the browser's 10-minute cache of the page
+    const res = await fetch(event.request.url, { cache: 'no-cache', credentials: 'same-origin' });
     if (res.ok) c.put(event.request, res.clone());
     return res;
   })();

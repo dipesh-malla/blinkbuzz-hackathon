@@ -13,7 +13,7 @@ import Sponsors from '../sections/Sponsors';
 import Faq from '../sections/Faq';
 import Register from '../sections/Register';
 import Footer from '../sections/Footer';
-import { About, Contact, FactsStrip, Judging, KeyDates, PartnerWithUs, Prizes, Safety, Schedule, WhoCanJoin } from '../sections/EventInfo';
+import { About, Challenges, Contact, FactsStrip, Judging, KeyDates, PartnerWithUs, Prizes, RegisterBand, Safety, Schedule, useShown, WhoCanJoin } from '../sections/EventInfo';
 import { SectionsSkeleton } from '../components/Skeleton';
 import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
@@ -65,6 +65,7 @@ export default function Home() {
       ],
     },
   });
+  const show = useShown();
   const { hash } = useLocation();
   const [gl] = useState(hasWebGL);
   const mobile = useMediaQuery('(max-width: 767px)');
@@ -89,24 +90,26 @@ export default function Home() {
         {loading && !error && <SectionsSkeleton />}
         {!loading && (
           <>
-            <FactsStrip />
-            <About />
-            <WhoCanJoin />
-            <Tracks />
-            <HowItWorks gl={gl} />
-            <KeyDates />
-            <Schedule />
-            <Judging />
-            <Prizes />
-            <Safety />
-            <Editions />
-            <Showcase />
+            {show('facts') && <FactsStrip />}
+            {show('about') && <About />}
+            {show('who') && <WhoCanJoin />}
+            {show('challenges') && <Challenges />}
+            {show('tracks') && <Tracks />}
+            {show('how') && <HowItWorks gl={gl} />}
+            {show('dates') && <KeyDates />}
+            {show('schedule') && <Schedule />}
+            {show('judging') && <Judging />}
+            {show('prizes') && <Prizes />}
+            {show('safety') && <Safety />}
+            {show('cta') && <RegisterBand />}
+            {show('orbit') && <Editions />}
+            {show('showcase') && <Showcase />}
             {settingOn(settings.showGallery) && <Gallery />}
-            <Sponsors />
-            <PartnerWithUs />
-            <Register gl={gl} />
-            <Faq />
-            <Contact />
+            {show('sponsors') && <Sponsors />}
+            {show('partner') && <PartnerWithUs />}
+            {show('register') && <Register gl={gl} />}
+            {show('faq') && <Faq />}
+            {show('contact') && <Contact />}
           </>
         )}
       </main>

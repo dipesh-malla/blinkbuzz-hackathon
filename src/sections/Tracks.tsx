@@ -24,20 +24,18 @@ function spans(n: number, i: number): string {
 const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight'];
 
 export default function Tracks() {
-  const { tracks, current } = useSite();
-  const d = current?.details ?? {};
-  const challenge = !!d.challengeTitle?.trim();
+  const { tracks } = useSite();
   if (!tracks.length) return null;
   const count = words[tracks.length] ?? String(tracks.length);
 
   return (
-    <Section id="tracks" tag={challenge ? 'Challenge areas' : 'Tracks'}>
+    <Section id="tracks" tag="Tracks">
       <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
         <h2 data-reveal className="h-section lg:col-span-7">
-          {challenge ? d.challengeTitle : <>{count} fields. </>} <span className="grad-text">One brain.</span>
+          {count} fields. <span className="grad-text">One brain.</span>
         </h2>
         <p data-reveal className="lead lg:col-span-5 lg:justify-self-end">
-          {d.challengeIntro?.trim() || 'Each edition brings its problem from one industry. These are the fields we build in; every one lights its own part of the brain above.'}
+          The fields we build in; every one lights its own part of the brain above.
         </p>
       </div>
 
@@ -60,7 +58,7 @@ export default function Tracks() {
               <div className="relative flex flex-col">
                 <div className="relative flex items-start justify-between gap-4">
                   <div>
-                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{challenge ? 'Challenge' : 'Track'} {String(i + 1).padStart(2, '0')}</span>
+                    <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">Track {String(i + 1).padStart(2, '0')}</span>
                     <h3
                       className={`mt-2 font-medium tracking-[-0.03em] ${big ? 'text-[clamp(34px,3.6vw,52px)]' : 'text-[26px]'}`}
                       style={{

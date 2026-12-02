@@ -5,7 +5,8 @@ import { settingOn, useSite } from '../lib/store';
 
 const links = [
   { id: 'about', label: 'About' },
-  { id: 'tracks', label: 'Challenges' },
+  { id: 'challenges', label: 'Challenges' },
+  { id: 'tracks', label: 'Tracks' },
   { id: 'how', label: 'How it works' },
   { id: 'judging', label: 'Judging' },
   { id: 'gallery', label: 'Gallery' },
@@ -66,11 +67,13 @@ export default function Nav() {
   const { brand, current, settings } = useSite();
   // hidden sections (Admin → Settings) drop out of the menu too
   const d = current?.details ?? {};
+  const off = d.hidden ?? [];
   const shown = links.filter((l) => {
     if (l.id === 'gallery') return settingOn(settings.showGallery);
+    if (off.includes(l.id)) return false;
     if (l.id === 'about') return !!d.about?.trim();
+    if (l.id === 'challenges') return !!d.challenges?.length;
     if (l.id === 'judging') return !!d.judging?.length;
-    if (l.id === 'tracks') return true;
     return true;
   });
   const [solid, setSolid] = useState(false);

@@ -51,6 +51,9 @@ export type EditionDetails = {
   statCaveat?: string;
   eligibility?: Txt[];
   challengeTitle?: string;
+  challenges?: { name: string; text: string; color: string; visual: string }[];
+  /** home-page sections switched off in Admin → Event page */
+  hidden?: string[];
   challengeIntro?: string;
   steps?: { title: string; text: string }[];
   judging?: { name: string; weight: string }[];
@@ -112,6 +115,8 @@ export type TrackVisual =
   | 'globe'
   | 'bolt'
   | 'people';
+
+export const TRACK_VISUALS: TrackVisual[] = ['people', 'book', 'globe', 'pulse', 'idea', 'neural', 'candles', 'arm', 'chain', 'orbit', 'rocket', 'leaf', 'shield', 'cloud', 'cart', 'bolt'];
 
 /** An innovation category. Lights up a region of the hero brain. */
 export type Track = {

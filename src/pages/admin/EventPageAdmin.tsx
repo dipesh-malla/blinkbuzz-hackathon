@@ -3,6 +3,8 @@ import type { Edition, EditionDetails, FeePolicy } from '../../lib/types';
 import { feePolicyText } from '../../lib/data';
 import { useSite } from '../../lib/store';
 import { ErrorLine, F, Pill, Repeater, saveRow, Toggle, uploadFile, useTable } from './kit';
+import { HOME_SECTIONS } from '../../sections/EventInfo';
+import { TRACK_VISUALS } from '../../lib/types';
 
 type Txt = { text: string };
 const txt = (a?: Txt[]) => a ?? [];
@@ -41,7 +43,7 @@ export default function EventPageAdmin() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
-  const [open, setOpen] = useState<string>('basics');
+  const [open, setOpen] = useState<string>('sections');
 
   useEffect(() => {
     if (!id && rows.length) setId((rows.find((r) => r.is_current) ?? rows[0]).id);
@@ -130,6 +132,39 @@ export default function EventPageAdmin() {
         </label>
       </div>
 
+      <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page. A ticked section still stays hidden while it has no content." {...block('sections')}>
+        <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
+          {HOME_SECTIONS.map((s) => {
+            const on = !(d.hidden ?? []).includes(s.id);
+            return (
+              <label key={s.id} className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${on ? 'border-accent/50 bg-accent/[0.06]' : 'border-line opacity-70'}`}>
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+                  checked={on}
+                  onChange={(x) => {
+                    const h = new Set(d.hidden ?? []);
+                    if (x.target.checked) h.delete(s.id);
+                    else h.add(s.id);
+                    setD({ hidden: [...h] });
+                  }}
+                />
+                <span>
+                  <span className="block text-[14.5px]">{s.label}</span>
+                  {s.hint && <span className="block text-[12px] text-muted">{s.hint}</span>}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <button type="button" className="btn btn-ghost h-9 px-4 text-[13px]" onClick={() => setD({ hidden: [] })}>
+            Show all
+          </button>
+          <span className="self-center text-[12.5px] text-muted">The gallery has its own switch in the Gallery tab.</span>
+        </div>
+      </Block>
+
       <Block title="Name, tagline and facts strip" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
         {text('fullName', 'Full name (e.g. Nepal Innovation, Research & eXperimentation)', { wide: true })}
         {text('tagline', 'Tagline', { placeholder: 'From pressure to possibility' })}
@@ -179,9 +214,34 @@ export default function EventPageAdmin() {
         {lines('eligibility', 'One line per rule', 'e.g. No programming experience needed')}
       </Block>
 
-      <Block title="Challenge areas" shown={true} hint="The cards themselves (name, line, colour, picture) are edited in the Tracks tab." {...block('challenges')}>
-        {text('challengeTitle', 'Heading (empty = “N fields. One brain.”)', { placeholder: 'Five challenge areas.' })}
+      <Block title="Challenge areas" shown={!!d.challenges?.some((c) => has(c.name))} hint="The problems teams choose from. The AI / FinTech tracks in the 3D brain are separate (Tracks tab)." {...block('challenges')}>
+        {text('challengeTitle', 'Heading', { placeholder: 'Five challenge areas.' })}
         {text('challengeIntro', 'Intro line', { area: 2 })}
+        <F label="Challenges" wide>
+          <div className="space-y-2">
+            {(d.challenges ?? []).map((c, i) => {
+              const upd = (p: Partial<typeof c>) => setD({ challenges: (d.challenges ?? []).map((x, j) => (j === i ? { ...x, ...p } : x)) });
+              return (
+                <div key={i} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_1.4fr_auto_auto_auto]">
+                  <input className="field h-11" placeholder="Name" aria-label="Name" value={c.name} onChange={(x) => upd({ name: x.target.value })} />
+                  <input className="field h-11" placeholder="One line" aria-label="One line" value={c.text} onChange={(x) => upd({ text: x.target.value })} />
+                  <input className="h-11 w-14 cursor-pointer rounded-lg border border-line bg-transparent" type="color" aria-label="Colour" value={c.color || '#ff8a00'} onChange={(x) => upd({ color: x.target.value })} />
+                  <select className="field h-11 w-auto" aria-label="Picture" value={c.visual || 'idea'} onChange={(x) => upd({ visual: x.target.value })}>
+                    {TRACK_VISUALS.map((v) => (
+                      <option key={v}>{v}</option>
+                    ))}
+                  </select>
+                  <button type="button" className="btn btn-ghost h-11 px-4 text-[13px]" onClick={() => setD({ challenges: (d.challenges ?? []).filter((_, j) => j !== i) })}>
+                    Remove
+                  </button>
+                </div>
+              );
+            })}
+            <button type="button" className="text-[14px] text-accent hover:underline" onClick={() => setD({ challenges: [...(d.challenges ?? []), { name: '', text: '', color: '#ff8a00', visual: 'idea' }] })}>
+              + Add challenge
+            </button>
+          </div>
+        </F>
       </Block>
 
       <Block title="How it works" shown={true} hint="Empty = the four standard steps." {...block('steps')}>
@@ -196,9 +256,14 @@ export default function EventPageAdmin() {
         </F>
       </Block>
 
-      <Block title="Event-day schedule" shown={d.showSchedule === 'true' && !!d.schedule?.length} {...block('schedule')}>
+      <Block title="Event-day schedule" shown={!(d.hidden ?? []).includes('schedule') && !!d.schedule?.length} {...block('schedule')}>
         <div className="sm:col-span-2">
-          <Toggle on={d.showSchedule === 'true'} onChange={(v) => setD({ showSchedule: String(v) })} title="Publish the schedule" hint="Keep it off until the timings are final." />
+          <Toggle
+            on={!(d.hidden ?? []).includes('schedule')}
+            onChange={(v) => setD({ hidden: v ? (d.hidden ?? []).filter((x) => x !== 'schedule') : [...new Set([...(d.hidden ?? []), 'schedule'])] })}
+            title="Publish the schedule"
+            hint="Keep it off until the timings are final. Same as the tick in “What shows on the home page”."
+          />
         </div>
         {text('scheduleNote', 'Note above the schedule (e.g. Indicative until the venue is confirmed)', { wide: true })}
         <F label="Sessions" wide>
