@@ -1097,3 +1097,43 @@ html.lenis body {
 @media (min-width: 1000px) { .wc.has-wave .wc-photo { align-self: end; margin-bottom: 0; transform: translateY(150px); } }
 
 .pz-tile { color: #f4f2e9; }
+
+/* ═════════ Breathing room for the restored designs (same rhythm as the new sections) ═════════ */
+/* Who can join: the photo band sits inside generous top/bottom padding instead of filling the section edge to edge */
+@media (min-width: 1101px) {
+  .wj, .wj.has-wave { aspect-ratio: auto; --pt: clamp(70px, 7vw, 120px); padding: var(--pt) 0 clamp(120px, 10vw, 170px); background: #0b1913; }
+  .wj-band { position: relative; -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 9%, #000 91%, transparent 100%); }
+  .wj-in { top: var(--pt); }
+  .wj-left { top: 8%; }
+  .wj-card { top: 6%; bottom: 2%; }
+}
+.wj-title { line-height: 1.06; }
+.wj-lead { line-height: 1.6; margin-top: clamp(18px, 1.9vw, 30px); }
+.wj-btns { margin-top: clamp(26px, 2.8vw, 44px); }
+.wj-card li { line-height: 1.5; }
+@media (max-width: 1100px) { .wj, .wj.has-wave { padding-bottom: 120px; } .wj-in { gap: 44px; } .wj-card li { padding: 22px 0; } }
+
+/* How it works: more air above, between steps and before the skyline */
+.hw { padding-top: clamp(110px, 13vh, 160px); }
+.hw-grid { gap: clamp(40px, 5vw, 90px); }
+.hw-title { line-height: 1.08; }
+.hw-lead { margin-top: 24px; line-height: 1.6; }
+.hw-steps { gap: clamp(24px, 2.6vw, 40px); }
+.hw-row { margin-top: 18px; }
+.hw-name { margin-top: 30px; line-height: 1.2; }
+.hw-text { margin-top: 12px; line-height: 1.65; }
+.hw-foot { margin-top: clamp(50px, 6vw, 90px); }
+@media (max-width: 760px) { .hw-steps { row-gap: 48px; } }
+
+/* Prizes (left/right): taller stage and more space around the heading */
+.pz { padding: clamp(110px, 14vh, 160px) 0; }
+.pz-grid { gap: clamp(40px, 5vw, 80px); }
+.pz-title { line-height: 1.02; }
+.pz-note { margin-top: 30px; line-height: 1.65; }
+.pz-deck { height: 440px; }
+.pz-tile { top: 44px; }
+/* card sizes to its content (any number of lines), centred on the photo */
+@media (min-width: 1101px) {
+  .wj-card { top: 50%; bottom: auto; transform: translateY(-50%); padding: 8px 2.1%; display: block; }
+  .wj-card li { padding: clamp(16px, 1.5vw, 24px) 0; }
+}
