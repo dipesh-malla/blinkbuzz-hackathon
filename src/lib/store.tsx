@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { getEditions, getFaqs, getMedia, getSettings, getSponsors, getTracks } from './data';
-import type { Edition, Faq, Media, Settings, Sponsor, Track } from './types';
+import type { Edition, Faq, Media, Settings, Sponsor, SponsorTier, Track } from './types';
 import { site } from '../config/site';
 import { applyTheme, parseTheme } from '../config/theme';
 
@@ -24,6 +24,20 @@ type SiteData = {
 };
 
 const Ctx = createContext<SiteData | null>(null);
+
+/** A yes/no setting stored as text; anything but 'false' counts as on. */
+export const settingOn = (v: string | undefined, fallback = true) => (v === undefined || v === '' ? fallback : v !== 'false');
+
+/** The "Your logo here" slots for the featured slider (Admin → Sponsors). */
+export function parseOpenSlots(v: string | undefined): SponsorTier[] {
+  if (v === undefined) return ['title', 'powered', 'gold'];
+  try {
+    const a = JSON.parse(v);
+    return Array.isArray(a) ? a.filter((t): t is SponsorTier => ['title', 'powered', 'gold', 'sponsor', 'partner', 'community'].includes(t)) : [];
+  } catch {
+    return [];
+  }
+}
 
 // Stale-while-revalidate: the last data we saw is kept in localStorage, so a returning
 // visitor sees the full page instantly while fresh data loads quietly in the background.

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { Draggable } from 'gsap/Draggable';
 import { Arrow, Section } from '../components/ui';
-import { useSite } from '../lib/store';
+import { parseOpenSlots, settingOn, useSite } from '../lib/store';
 import { useMediaQuery } from '../hooks/usePalette';
 import { prefersReducedMotion } from '../hooks/useSmoothScroll';
 import { FEATURED_TIERS, type RequestTier, type Sponsor, type SponsorTier } from '../lib/types';
@@ -389,18 +389,31 @@ export function SponsorTiers({ sponsors }: { sponsors: Sponsor[] }) {
 }
 
 export default function Sponsors() {
-  const { sponsors, sponsorEmail, current } = useSite();
+  const { sponsors, sponsorEmail, current, settings } = useSite();
+  const slots = useMemo(() => parseOpenSlots(settings.openSlots), [settings.openSlots]);
+  const showRingA = settingOn(settings.showSponsorRing);
+  const showRingB = settingOn(settings.showPartnerRing);
+  const ringALabel = settings.sponsorRingLabel?.trim() || 'Sponsors';
+  const ringBLabel = settings.partnerRingLabel?.trim() || 'Industry & community partners';
   const pool = sponsors.filter((s) => !s.edition_id || s.edition_id === current?.id);
 
   const featured: Card[] = useMemo(() => {
     const got: Card[] = FEATURED_TIERS.flatMap((t) => pool.filter((s) => s.tier === t).map((s) => ({ key: s.id, tier: t, sponsor: s })));
-    // fill open slots so the fan always has cards on both sides
-    const open = FEATURED_TIERS.filter((t) => !got.some((c) => c.tier === t)).map((t) => ({ key: `open-${t}`, tier: t, sponsor: null }));
+    // "Your logo here" cards come from Admin → Sponsors. Each slot is a planned position:
+    // a real sponsor of that tier fills it, so the open card disappears once it's taken.
+    const filled: Record<string, number> = {};
+    got.forEach((c) => (filled[c.tier] = (filled[c.tier] ?? 0) + 1));
+    const open: Card[] = [];
+    slots.forEach((t, i) => {
+      if (filled[t]) filled[t]--;
+      else open.push({ key: `open-${t}-${i}`, tier: t, sponsor: null });
+    });
+    if (!got.length && !open.length) return [];
     let out = [...got, ...open];
     let k = 0;
     while (out.length < 7) out = [...out, ...[...got, ...open].map((c) => ({ ...c, key: `${c.key}-r${k++}` }))];
     return out;
-  }, [pool]);
+  }, [pool, slots]);
 
   const ringA: Card[] = pool.filter((s) => s.tier === 'sponsor').map((s) => ({ key: s.id, tier: s.tier, sponsor: s }));
   const ringB: Card[] = pool.filter((s) => s.tier === 'partner' || s.tier === 'community').map((s) => ({ key: s.id, tier: s.tier, sponsor: s }));
@@ -433,24 +446,36 @@ export default function Sponsors() {
         </div>
       </div>
 
-      <div data-reveal className="head-gap">
-        <FeaturedSlider cards={featured} onOpenSlot={(t) => setForm({ open: true, tier: t })} />
-      </div>
+      {featured.length > 0 && (
+        <div data-reveal className="head-gap">
+          <FeaturedSlider cards={featured} onOpenSlot={(t) => setForm({ open: true, tier: t })} />
+        </div>
+      )}
 
-      <div className="mt-20 space-y-4">
-        <p data-reveal className="eyebrow text-center">
-          Sponsors
-        </p>
-        <div data-reveal>
-          <Ring items={ringA.length ? ringA : open('sponsor', 4)} label="Sponsors" />
+      {(showRingA || showRingB) && (
+        <div className="mt-20 space-y-4">
+          {showRingA && (
+            <>
+              <p data-reveal className="eyebrow text-center">
+                {ringALabel}
+              </p>
+              <div data-reveal>
+                <Ring items={ringA.length ? ringA : open('sponsor', 4)} label={ringALabel} />
+              </div>
+            </>
+          )}
+          {showRingB && (
+            <>
+              <p data-reveal className={`eyebrow text-center ${showRingA ? 'pt-6' : ''}`}>
+                {ringBLabel}
+              </p>
+              <div data-reveal>
+                <Ring items={ringB.length ? ringB : [...open('partner', 2), ...open('community', 2)]} reverse label={ringBLabel} />
+              </div>
+            </>
+          )}
         </div>
-        <p data-reveal className="eyebrow pt-6 text-center">
-          Industry & community partners
-        </p>
-        <div data-reveal>
-          <Ring items={ringB.length ? ringB : [...open('partner', 2), ...open('community', 2)]} reverse label="Partners" />
-        </div>
-      </div>
+      )}
       <PartnerForm open={form.open} initialTier={form.tier} onClose={closeForm} />
     </Section>
   );

@@ -16,7 +16,7 @@ import Footer from '../sections/Footer';
 import { SectionsSkeleton } from '../components/Skeleton';
 import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
-import { useSite } from '../lib/store';
+import { settingOn, useSite } from '../lib/store';
 import { SITE_URL, OG_IMAGE, useSeo } from '../lib/seo';
 import { formatDate } from '../lib/data';
 
@@ -24,7 +24,7 @@ const SharedCanvas = lazy(() => import('../components/three/SharedCanvas'));
 
 export default function Home() {
   useSmoothScroll();
-  const { loading, error, current, faqs } = useSite();
+  const { loading, error, current, faqs, settings } = useSite();
   useSeo({
     title: 'BlinkBuzz Hackathon | Hackathon Series in Nepal by BlinkBuzz',
     description:
@@ -90,7 +90,7 @@ export default function Home() {
             <Tracks />
             <Editions />
             <Showcase />
-            <Gallery />
+            {settingOn(settings.showGallery) && <Gallery />}
             <Sponsors />
             <Register gl={gl} />
             <Faq />

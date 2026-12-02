@@ -119,10 +119,21 @@ export default function EditionsAdmin() {
           <F label="Start time (Nepal time)">
             <input className="field" type="time" value={edit.start_time?.slice(0, 5) ?? ''} onChange={(e) => set({ start_time: e.target.value || null })} />
           </F>
-          <label className="flex items-center gap-3 rounded-xl border border-line p-3 text-[14px] sm:col-span-2">
-            <input type="checkbox" className="h-5 w-5 accent-[var(--accent)]" checked={edit.show_countdown ?? true} onChange={(e) => set({ show_countdown: e.target.checked })} />
-            Show a countdown on the home page once the start date is set (for the current edition)
-          </label>
+          <F label="Countdown on the home page" wide>
+            <select className="field" value={edit.show_countdown === false ? 'hide' : 'show'} onChange={(e) => set({ show_countdown: e.target.value === 'show' })}>
+              <option value="show">Show (needs a start date and “current edition” ticked)</option>
+              <option value="hide">Hide</option>
+            </select>
+            <span className="mt-1.5 block text-[12.5px] text-muted">
+              {!edit.starts_at
+                ? 'No start date yet, so the home page shows no timer.'
+                : edit.show_countdown === false
+                  ? 'Hidden: the home page shows no timer.'
+                  : !edit.is_current
+                    ? 'Only the current edition gets a timer: tick “Current edition” for this one.'
+                    : `Counting down to ${edit.starts_at} at ${(edit.start_time || '09:00').slice(0, 5)} Nepal time.`}
+            </span>
+          </F>
           <F label="Ends">
             <input className="field" type="date" value={edit.ends_at ?? ''} onChange={(e) => set({ ends_at: e.target.value })} />
           </F>

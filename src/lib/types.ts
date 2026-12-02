@@ -117,7 +117,14 @@ export type Settings = {
   sponsorEmail?: string;
   theme?: string; // JSON, see src/config/theme.ts
   logoUrl?: string; // optional uploaded logo mark
-  savedPalettes?: string; // JSON list of the admin's own palettes
+  savedPalettes?: string;
+  // home page display (Admin → Settings / Sponsors); strings because settings are key/value text
+  showGallery?: string; // 'false' hides the gallery section
+  showSponsorRing?: string;
+  showPartnerRing?: string;
+  sponsorRingLabel?: string;
+  partnerRingLabel?: string;
+  openSlots?: string; // JSON list of tiers shown as "Your logo here" cards, e.g. ["title","powered","gold"] // JSON list of the admin's own palettes
 };
 
 export type RequestTier = SponsorTier | 'not-sure';

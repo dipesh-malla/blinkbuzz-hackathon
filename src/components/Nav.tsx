@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { scrollToId, stopScroll } from '../hooks/useSmoothScroll';
-import { useSite } from '../lib/store';
+import { settingOn, useSite } from '../lib/store';
 
 const links = [
   { id: 'how', label: 'How it works' },
@@ -53,7 +53,9 @@ export function Logo({ brand, src }: { brand: string; src?: string }) {
 }
 
 export default function Nav() {
-  const { brand, current } = useSite();
+  const { brand, current, settings } = useSite();
+  // hidden sections (Admin → Settings) drop out of the menu too
+  const shown = links.filter((l) => l.id !== 'gallery' || settingOn(settings.showGallery));
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
@@ -94,7 +96,7 @@ export default function Nav() {
         </Link>
 
         <ul className="hidden items-center gap-7 xl:flex">
-          {links.map((l) => (
+          {shown.map((l) => (
             <li key={l.id}>
               <button onClick={() => go(l.id)} className="link-draw focus-ring text-[14px] text-ink/80 transition-colors hover:text-ink">
                 {l.label}
@@ -134,7 +136,7 @@ export default function Nav() {
         }`}
       >
         <ul className="wrap flex flex-col pt-4">
-          {links.map((l, i) => (
+          {shown.map((l, i) => (
             <li key={l.id} className="border-b border-line">
               <button onClick={() => go(l.id)} className="flex w-full items-baseline justify-between py-5 text-left text-[26px] font-medium tracking-[-0.02em]">
                 {l.label}

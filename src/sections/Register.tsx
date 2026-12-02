@@ -104,14 +104,17 @@ export default function Register({ gl }: { gl: boolean }) {
     d.members.forEach((m, i) => {
       if (m.name.trim().length < 2) er[`m${i}name`] = 'Full name, please.';
       if (!isEmail(m.email)) er[`m${i}email`] = 'A valid email address.';
-      if (!isPhone(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
+      // phones are optional per member, but one the team gives must be a real number
+      if (m.phone.trim() && !isPhone(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
       if (!m.grade.trim()) er[`m${i}grade`] = levels.length ? 'Pick one.' : 'Add your level, year or role.';
     });
+    if (!d.members.some((m) => isPhone(m.phone))) er.mphones = 'A phone number for at least one member is required.';
     if (guardian) {
       if (d.guardian_name.trim().length < 2) er.guardian_name = 'Parent or guardian’s name.';
-      if (!isPhone(d.guardian_phone)) er.guardian_phone = 'A 10-digit Nepal mobile number.';
-    }
-    if (!d.consent) er.consent = guardian ? 'A guardian needs to agree before you can join.' : 'Please agree before you submit.';
+      // the guardian's number can be skipped only when they've agreed (box ticked)
+      if (d.guardian_phone.trim() ? !isPhone(d.guardian_phone) : !d.consent)
+        er.guardian_phone = d.guardian_phone.trim() ? 'A 10-digit Nepal mobile number.' : 'Add the guardian’s mobile, or tick the box below if they agree.';
+    } else if (!d.consent) er.consent = 'Please agree before you submit.';
     return er;
   }, [d, isTeam, guardian, levels.length]);
 
@@ -144,7 +147,7 @@ export default function Register({ gl }: { gl: boolean }) {
         edition_id: e.id,
         team_name: isTeam ? d.team_name : d.members[0].name,
         guardian_name: guardian ? d.guardian_name : null,
-        guardian_phone: guardian ? d.guardian_phone : null,
+        guardian_phone: guardian && d.guardian_phone.trim() ? d.guardian_phone : null,
       });
       setDone(true);
       setStep(5);
@@ -273,6 +276,9 @@ export default function Register({ gl }: { gl: boolean }) {
 
                 <Step title="Members">
                   <div className="space-y-6 pt-6">
+                    <p className={`rounded-xl border px-4 py-3 text-[14px] ${err('mphones') ? 'border-[#ff6b6b]/60 text-[#ff8f8f]' : 'border-line text-muted'}`} role={err('mphones') ? 'alert' : undefined}>
+                      {err('mphones') ?? 'Phone numbers are optional for each member, but at least one member must add one so we can reach the team.'}
+                    </p>
                     {d.members.map((m, i) => (
                       <fieldset key={i} className="rounded-2xl border border-line p-4 sm:p-5">
                         <legend className="px-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
@@ -304,7 +310,7 @@ export default function Register({ gl }: { gl: boolean }) {
                           <Field label="Email" error={err(`m${i}email`)}>
                             <input className="field" type="email" inputMode="email" value={m.email} aria-invalid={!!err(`m${i}email`)} onChange={(x) => setMember(i, { email: x.target.value })} autoComplete={i === 0 ? 'email' : 'off'} />
                           </Field>
-                          <Field label="Mobile" error={err(`m${i}phone`)}>
+                          <Field label="Mobile (optional)" error={err(`m${i}phone`)}>
                             <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={m.phone} aria-invalid={!!err(`m${i}phone`)} onChange={(x) => setMember(i, { phone: x.target.value })} autoComplete={i === 0 ? 'tel' : 'off'} />
                           </Field>
                         </div>
@@ -330,7 +336,7 @@ export default function Register({ gl }: { gl: boolean }) {
                     <Field label="Parent or guardian’s name" error={err('guardian_name')}>
                       <input className="field" value={d.guardian_name} aria-invalid={!!err('guardian_name')} onChange={(x) => setD({ ...d, guardian_name: x.target.value })} />
                     </Field>
-                    <Field label="Guardian’s mobile" error={err('guardian_phone')}>
+                    <Field label={d.consent ? 'Guardian’s mobile (optional)' : 'Guardian’s mobile'} error={err('guardian_phone')}>
                       <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={d.guardian_phone} aria-invalid={!!err('guardian_phone')} onChange={(x) => setD({ ...d, guardian_phone: x.target.value })} />
                     </Field>
                       </>
@@ -339,7 +345,7 @@ export default function Register({ gl }: { gl: boolean }) {
                       <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={d.consent} onChange={(x) => setD({ ...d, consent: x.target.checked })} />
                       <span className="text-[15px]">
                         {guardian
-                          ? `My parent or guardian agrees to my taking part in ${e.title}${e.venue ? ` at ${e.venue}` : ''}, and to being contacted on the day.`
+                          ? `My parent or guardian agrees to my taking part in ${e.title}${e.venue ? ` at ${e.venue}` : ''}. (If you tick this, their mobile number is optional.)`
                           : `${isTeam ? 'Everyone on our team agrees' : 'I agree'} to take part in ${e.title}, to follow the event rules, and to be contacted by BlinkBuzz about it.`}
                         {err('consent') && <span className="mt-1.5 block text-[13px] text-[#ff6b6b]">{err('consent')}</span>}
                       </span>
@@ -355,7 +361,7 @@ export default function Register({ gl }: { gl: boolean }) {
                       {d.members.map((m, i) => (
                         <Fact key={i} k={isTeam ? `Member ${i + 1}` : 'Name'} v={`${m.name} · ${m.grade}`} />
                       ))}
-                      {guardian && <Fact k="Guardian" v={`${d.guardian_name} · ${d.guardian_phone}`} />}
+                      {guardian && <Fact k="Guardian" v={`${d.guardian_name}${d.guardian_phone ? ` · ${d.guardian_phone}` : ""}${d.consent ? " · agreed" : ""}`} />}
                     </dl>
                     {sendError && <p className="mt-4 text-[14px] text-[#ff6b6b]">{sendError}</p>}
                   </div>

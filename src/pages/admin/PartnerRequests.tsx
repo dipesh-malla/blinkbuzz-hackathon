@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { RequestStatus, SponsorRequest } from '../../lib/types';
 import { interestLabel } from '../../components/PartnerForm';
 import { deleteRow, ErrorLine, Panel, useTable } from './kit';
+import EmailAlert from './EmailAlert';
 
 const statusLabel: Record<RequestStatus, string> = { new: 'New', contacted: 'Contacted', accepted: 'Accepted', declined: 'Declined' };
 const statusColor: Record<RequestStatus, string> = { new: 'var(--accent)', contacted: '#ffcf5a', accepted: '#3dffa8', declined: 'var(--muted)' };
@@ -16,70 +17,6 @@ function toCsv(rows: SponsorRequest[]) {
       .join(','),
   );
   return '﻿' + [head.map(esc).join(','), ...lines].join('\r\n');
-}
-
-/** Where new-request emails go. Stored in private_settings (admins only, never public). */
-function NotifyEmail() {
-  const [value, setValue] = useState('');
-  const [saved, setSaved] = useState('');
-  const [msg, setMsg] = useState<string | null>(null);
-  const [configured, setConfigured] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    supabase!
-      .from('private_settings')
-      .select('value')
-      .eq('key', 'notifyEmail')
-      .maybeSingle()
-      .then(({ data }) => {
-        setValue(data?.value ?? '');
-        setSaved(data?.value ?? '');
-      });
-    supabase!.functions
-      .invoke('notify-partner-request', { body: { check: true } })
-      .then(({ data }) => setConfigured(!!data?.configured))
-      .catch(() => setConfigured(false));
-  }, []);
-
-  const list = value.split(/[,;\s]+/).filter(Boolean);
-  const ok = list.every((e) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(e));
-
-  const save = async () => {
-    if (!ok) return setMsg('Check the email address.');
-    setMsg(null);
-    const v = list.join(', ');
-    const { error } = v
-      ? await supabase!.from('private_settings').upsert({ key: 'notifyEmail', value: v })
-      : await supabase!.from('private_settings').delete().eq('key', 'notifyEmail');
-    if (error) return setMsg(error.message);
-    setValue(v);
-    setSaved(v);
-    setMsg('Saved.');
-  };
-
-  return (
-    <div className="mb-5 rounded-xl border border-line bg-bg/60 p-4">
-      <label className="block">
-        <span className="label">Email me new partner requests (separate several with commas)</span>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input className="field h-11" type="text" inputMode="email" placeholder="team@blinkbuzz.com" value={value} onChange={(e) => setValue(e.target.value)} />
-          <button className="btn btn-primary h-11 shrink-0 px-5 text-[14px]" onClick={save} disabled={value === saved}>
-            Save
-          </button>
-        </div>
-      </label>
-      <p className="mt-2 text-[13px] text-muted">
-        {configured === null
-          ? 'Checking email setup…'
-          : configured
-            ? saved
-              ? `Each new request is emailed to ${saved}. Reply to that email to answer the sender directly.`
-              : 'Email sending is ready: add an address above to start getting requests by email.'
-            : 'Email sending isn’t switched on yet (the RESEND_API_KEY secret is missing). Requests still save here.'}
-      </p>
-      {msg && <p className={`mt-1 text-[13px] ${msg === 'Saved.' ? 'text-accent' : 'text-[#ff6b6b]'}`}>{msg}</p>}
-    </div>
-  );
 }
 
 export default function PartnerRequests({ onAddAsSponsor }: { onAddAsSponsor: (r: SponsorRequest) => void }) {
@@ -128,7 +65,7 @@ export default function PartnerRequests({ onAddAsSponsor }: { onAddAsSponsor: (r
         </button>
       }
     >
-      <NotifyEmail />
+      <EmailAlert settingKey="notifyEmail" kind="partner" label="Email me new partner requests" />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <select className="field h-11 sm:max-w-[200px]" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)}>
           <option value="all">All requests</option>

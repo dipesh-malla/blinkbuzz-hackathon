@@ -245,3 +245,24 @@ alter table public.registrations alter column guardian_phone drop not null;
 -- Start time (Nepal time) for the countdown, and a switch to hide it.
 alter table public.editions add column if not exists start_time time;
 alter table public.editions add column if not exists show_countdown boolean not null default true;
+
+-- Registration rules (Dec 2026): consent is checked in the form (guardian ticked OR guardian phone),
+-- and notified_at tracks the "new registration" email.
+alter table public.registrations drop constraint if exists registrations_consent_check;
+alter table public.registrations add column if not exists notified_at timestamptz;
+drop policy if exists "public insert when open" on public.registrations;
+create policy "public insert when open" on public.registrations for insert to anon, authenticated
+  with check (
+    notified_at is null and exists (
+      select 1 from public.editions e
+      where e.id = registrations.edition_id and e.registration_open
+        and (e.registration_closes is null or e.registration_closes > now())
+    )
+  );
+
+-- Home page display settings
+insert into public.settings (key, value) values
+  ('showGallery', 'true'), ('showSponsorRing', 'true'), ('showPartnerRing', 'true'),
+  ('sponsorRingLabel', ''), ('partnerRingLabel', 'Industry & community partners'),
+  ('openSlots', '["title","powered","gold"]')
+on conflict (key) do nothing;

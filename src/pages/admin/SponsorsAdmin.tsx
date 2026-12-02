@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import PartnerRequests from './PartnerRequests';
+import SponsorDisplay from './SponsorDisplay';
 import type { Edition, Sponsor, SponsorRequest } from '../../lib/types';
 import { tierLabel } from '../../sections/Sponsors';
 import LogoPlate, { sponsorKind } from '../../components/LogoPlate';
@@ -79,6 +80,7 @@ export default function SponsorsAdmin() {
   return (
     <div className="space-y-6">
       <PartnerRequests key={reqVersion} onAddAsSponsor={addFromRequest} />
+      <SponsorDisplay />
       <div ref={formRef} className="grid scroll-mt-24 grid-cols-1 gap-6 lg:grid-cols-2">
         <Panel
           title="Sponsors & partners"

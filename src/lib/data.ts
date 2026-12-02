@@ -75,8 +75,11 @@ export async function submitRegistration(r: Registration): Promise<void> {
   let last = 'Something went wrong. Please try again.';
   for (let attempt = 1; attempt <= 4; attempt++) {
     const { error, status } = await supabase.from('registrations').insert(row);
-    if (!error) return;
-    if (error.code === '23505') return; // saved by an earlier attempt
+    if (!error || error.code === '23505') {
+      // saved (23505 = saved by an earlier attempt). Emailing the team is a bonus: never fail the form over it.
+      supabase.functions.invoke('notify', { body: { kind: 'registration', id: row.id } }).catch(() => {});
+      return;
+    }
     // retry only what a retry can fix: no connection, timeouts, server hiccups
     const retryable = status === 0 || status === 408 || status === 429 || status >= 500;
     if (error.code === '42501') last = 'Registration for this edition is closed.';
@@ -110,7 +113,7 @@ export async function submitSponsorRequest(r: SponsorRequest): Promise<void> {
   }
   if (!saved) throw new Error(last);
   // the email is a bonus: the request is already saved, so never fail the form over it
-  supabase.functions.invoke('notify-partner-request', { body: { id: row.id } }).catch(() => {});
+  supabase.functions.invoke('notify', { body: { kind: 'partner', id: row.id } }).catch(() => {});
 }
 
 export function youtubeId(url: string): string | null {

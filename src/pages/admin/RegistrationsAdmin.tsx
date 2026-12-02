@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { Edition, Registration } from '../../lib/types';
 import { deleteRow, ErrorLine, Panel, useTable } from './kit';
+import EmailAlert from './EmailAlert';
 
 function toCsv(rows: Registration[], editions: Edition[]) {
   const maxM = Math.max(1, ...rows.map((r) => r.members.length));
-  const head = ['Submitted', 'Edition', 'Team', 'School', 'District', 'Guardian', 'Guardian phone'];
+  const head = ['Submitted', 'Edition', 'Team', 'School', 'District', 'Guardian', 'Guardian phone', 'Guardian agreed online'];
   for (let i = 1; i <= maxM; i++) head.push(`M${i} name`, `M${i} grade`, `M${i} email`, `M${i} phone`);
   const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
   const lines = rows.map((r) => {
@@ -16,6 +17,7 @@ function toCsv(rows: Registration[], editions: Edition[]) {
       r.district,
       r.guardian_name,
       r.guardian_phone,
+      r.guardian_name ? (r.consent ? 'Yes' : 'No') : '',
     ];
     for (let i = 0; i < maxM; i++) {
       const m = r.members[i];
@@ -59,13 +61,14 @@ export default function RegistrationsAdmin() {
 
   return (
     <Panel
-      title={`Registrations · ${shown.length} teams · ${people} students`}
+      title={`Registrations · ${shown.length} teams · ${people} people`}
       action={
         <button className="btn btn-primary h-10 px-4 text-[14px]" onClick={download} disabled={!shown.length}>
           Export for Excel
         </button>
       }
     >
+      <EmailAlert settingKey="registrationEmail" kind="registration" label="Email me each new registration" />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <select className="field h-11 sm:max-w-[220px]" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="all">All editions</option>
@@ -107,6 +110,7 @@ export default function RegistrationsAdmin() {
                 <td className="px-5 py-3 md:px-6">
                   {r.guardian_name ?? <span className="text-muted">Not needed</span>}
                   {r.guardian_phone && <div className="text-muted">{r.guardian_phone}</div>}
+                  {r.guardian_name && <div className={`text-[12px] ${r.consent ? 'text-accent' : 'text-[#ffcf5a]'}`}>{r.consent ? 'Agreed online' : 'Not ticked: call to confirm'}</div>}
                 </td>
                 <td className="px-5 py-3 text-muted md:px-6">{r.created_at ? new Date(r.created_at).toLocaleDateString('en-GB') : ''}</td>
                 <td className="px-5 py-3 md:px-6">
