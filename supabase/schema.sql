@@ -269,3 +269,85 @@ on conflict (key) do nothing;
 
 -- Optional custom tier name for a sponsor (the tier still decides where it appears).
 alter table public.sponsors add column if not exists tier_label text check (tier_label is null or char_length(tier_label) <= 40);
+
+-- ── Registration forms v2: school / organization teams and independent teams ──
+alter table public.registrations alter column school drop not null;
+alter table public.registrations alter column district drop not null;
+alter table public.registrations add column if not exists team_type text not null default 'school' check (team_type in ('school', 'independent'));
+alter table public.registrations add column if not exists school_address text;
+alter table public.registrations add column if not exists school_email text;
+alter table public.registrations add column if not exists school_phone text;
+alter table public.registrations add column if not exists coordinator_name text;
+alter table public.registrations add column if not exists coordinator_email text;
+alter table public.registrations add column if not exists coordinator_phone text;
+alter table public.registrations add column if not exists heard_from text;
+alter table public.registrations add column if not exists needs_members boolean;
+alter table public.registrations add column if not exists confirmations jsonb not null default '[]'::jsonb;
+
+create or replace function public.norm_phone(p text) returns text language sql immutable as $$
+  select right(regexp_replace(coalesce(p, ''), '\D', '', 'g'), 10)
+$$;
+create or replace function public.norm_team(p text) returns text language sql immutable as $$
+  select lower(regexp_replace(trim(coalesce(p, '')), '\s+', ' ', 'g'))
+$$;
+
+-- One check for every new or edited registration:
+--  * the team name is free in this edition (case and spaces ignored)
+--  * no student repeats an email or phone inside the team
+--  * no student email or phone is already in another team of this edition
+create or replace function public.check_registration_unique() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  emails text[];
+  phones text[];
+  clash text;
+begin
+  new.team_name := regexp_replace(trim(new.team_name), '\s+', ' ', 'g');
+  perform pg_advisory_xact_lock(hashtext(new.edition_id::text));
+
+  if exists (select 1 from registrations r where r.edition_id = new.edition_id and r.id <> new.id and norm_team(r.team_name) = norm_team(new.team_name)) then
+    raise exception 'team_name_taken' using errcode = 'P0001';
+  end if;
+
+  select array_agg(lower(trim(m->>'email'))), array_agg(norm_phone(m->>'phone'))
+    into emails, phones
+    from jsonb_array_elements(new.members) m;
+
+  if (select count(*) <> count(distinct e) from unnest(emails) e where e <> '') then
+    raise exception 'duplicate_email_in_team' using errcode = 'P0001';
+  end if;
+  if (select count(*) <> count(distinct p) from unnest(phones) p where p <> '') then
+    raise exception 'duplicate_phone_in_team' using errcode = 'P0001';
+  end if;
+
+  select lower(trim(m->>'email')) into clash
+    from registrations r, jsonb_array_elements(r.members) m
+   where r.edition_id = new.edition_id and r.id <> new.id and lower(trim(m->>'email')) = any(emails) and coalesce(m->>'email', '') <> ''
+   limit 1;
+  if clash is not null then
+    raise exception 'email_taken:%', clash using errcode = 'P0001';
+  end if;
+
+  select norm_phone(m->>'phone') into clash
+    from registrations r, jsonb_array_elements(r.members) m
+   where r.edition_id = new.edition_id and r.id <> new.id and norm_phone(m->>'phone') = any(phones) and norm_phone(m->>'phone') <> ''
+   limit 1;
+  if clash is not null then
+    raise exception 'phone_taken:%', clash using errcode = 'P0001';
+  end if;
+
+  return new;
+end $$;
+
+drop trigger if exists registrations_unique_check on public.registrations;
+create trigger registrations_unique_check
+  before insert or update of team_name, members on public.registrations
+  for each row execute function public.check_registration_unique();
+
+-- lets the form say "taken" while typing the team name, without exposing any registration data
+create or replace function public.team_name_available(p_edition uuid, p_name text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select not exists (select 1 from public.registrations r where r.edition_id = p_edition and public.norm_team(r.team_name) = public.norm_team(p_name));
+$$;
+revoke all on function public.team_name_available(uuid, text) from public;
+grant execute on function public.team_name_available(uuid, text) to anon, authenticated;

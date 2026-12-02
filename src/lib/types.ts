@@ -93,17 +93,30 @@ export type Member = {
   email: string;
   phone: string;
   grade: string;
+  school?: string; // independent teams: each student's own school or college
 };
+
+export type TeamType = 'school' | 'independent';
 
 export type Registration = {
   id?: string;
   edition_id: string;
   team_name: string;
-  school: string;
-  district: string;
+  team_type?: TeamType;
+  school: string | null; // school teams: the school's name
+  district?: string | null; // older registrations only
+  school_address?: string | null;
+  school_email?: string | null;
+  school_phone?: string | null;
+  coordinator_name?: string | null; // school teams: supervising teacher
+  coordinator_email?: string | null;
+  coordinator_phone?: string | null;
   members: Member[];
-  guardian_name: string | null;
+  guardian_name: string | null; // independent teams
   guardian_phone: string | null;
+  heard_from?: string | null;
+  needs_members?: boolean | null;
+  confirmations?: string[];
   consent: boolean;
   created_at?: string;
 };
@@ -118,6 +131,7 @@ export type Settings = {
   sponsorEmail?: string;
   theme?: string; // JSON, see src/config/theme.ts
   logoUrl?: string; // optional uploaded logo mark
+  logoHasName?: string; // 'true' when the uploaded logo already contains the name (text is hidden)
   savedPalettes?: string;
   // home page display (Admin → Settings / Sponsors); strings because settings are key/value text
   showGallery?: string; // 'false' hides the gallery section

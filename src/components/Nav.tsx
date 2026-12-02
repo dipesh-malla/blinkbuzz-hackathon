@@ -43,7 +43,15 @@ export function Wordmark({ brand, className = '' }: { brand: string; className?:
   );
 }
 
-export function Logo({ brand, src }: { brand: string; src?: string }) {
+/**
+ * Mark + name. If an admin uploaded a logo that already contains the name
+ * (Admin → Brand → "logo includes the name"), the full logo is shown on its own.
+ */
+export function Logo({ brand, src, hasName, height = 32 }: { brand: string; src?: string; hasName?: boolean; height?: number }) {
+  const site = useSite();
+  const url = src ?? site.logoUrl;
+  const full = (hasName ?? site.settings.logoHasName === 'true') && !!url;
+  if (full) return <img src={url} alt={brand} className="block w-auto max-w-[220px] object-contain" style={{ height }} />;
   return (
     <span className="flex items-center gap-2.5">
       <Mark src={src} />

@@ -24,11 +24,11 @@ const SharedCanvas = lazy(() => import('../components/three/SharedCanvas'));
 
 export default function Home() {
   useSmoothScroll();
-  const { loading, error, current, faqs, settings } = useSite();
+  const { loading, error, current, faqs, settings, brand } = useSite();
   useSeo({
-    title: 'BlinkBuzz Hackathon | Hackathon Series in Nepal by BlinkBuzz',
+    title: `${brand} | Hackathon Series in Nepal`,
     description:
-      'BlinkBuzz Hackathon is a hackathon series in Nepal. Every edition brings one real industry problem, and teams spend the day building the answer. Edition 01 is for high school students at TechSpire College, Kathmandu.',
+      `${brand} is a hackathon series in Nepal. Every edition brings one real industry problem, and teams spend the day building the answer. Edition 01 is for high school students at TechSpire College, Kathmandu.`,
     path: '/',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -45,7 +45,7 @@ export default function Home() {
           ? [
               {
                 '@type': 'Event',
-                name: `BlinkBuzz Hackathon ${current.title}`,
+                name: `${brand} ${current.title}`,
                 description: `${current.audience}. ${current.venue ?? 'Kathmandu'}, ${formatDate(current.starts_at)}.`,
                 startDate: current.starts_at,
                 endDate: current.ends_at ?? current.starts_at,
@@ -54,7 +54,7 @@ export default function Home() {
                 image: [OG_IMAGE],
                 url: `${SITE_URL}/edition/${current.slug}/`,
                 location: { '@type': 'Place', name: current.venue ?? 'Kathmandu', address: { '@type': 'PostalAddress', addressLocality: 'Kathmandu', addressCountry: 'NP' } },
-                organizer: { '@type': 'Organization', name: 'BlinkBuzz', url: SITE_URL },
+                organizer: { '@type': 'Organization', name: brand, url: SITE_URL },
                 offers: { '@type': 'Offer', price: current.fee_npr, priceCurrency: 'NPR', availability: 'https://schema.org/InStock', url: `${SITE_URL}/#register` },
               },
             ]

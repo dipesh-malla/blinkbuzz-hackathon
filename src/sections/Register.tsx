@@ -3,33 +3,58 @@ import { Link } from 'react-router-dom';
 import Stepper, { Step } from '../components/reactbits/Stepper';
 import { Arrow, Fact, useReveal } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, newId, submitRegistration, teamLabel } from '../lib/data';
+import { feeLabel, newId, RegistrationClash, submitRegistration, teamLabel, teamNameAvailable } from '../lib/data';
 import { useMediaQuery, usePalette } from '../hooks/usePalette';
-import type { Member, Registration } from '../lib/types';
+import type { Member, TeamType } from '../lib/types';
 
 const RegisterTerrain = lazy(() => import('../components/three/RegisterTerrain'));
 
-const emptyMember = (): Member => ({ name: '', email: '', phone: '', grade: '' });
-const DRAFT_KEY = 'reg-draft-v1';
+// Two forms in one: a school / organization team (school + supervising teacher)
+// or an independent team (each student's own school + a guardian). 4 steps either way.
 
+const DRAFT_KEY = 'reg-draft-v2';
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
-const isPhone = (s: string) => /^(\+?977[-\s]?)?9[678]\d{8}$/.test(s.replace(/[\s-]/g, ''));
+// Nepal mobile numbers only: 96/97/98 + 8 digits, optional +977
+const isMobile = (s: string) => /^(\+?977[-\s]?)?9[678]\d{8}$/.test(s.replace(/[\s-]/g, ''));
+const normPhone = (s: string) => s.replace(/\D/g, '').slice(-10);
+const normEmail = (s: string) => s.trim().toLowerCase();
 
-const districts = ['Kathmandu', 'Lalitpur', 'Bhaktapur', 'Kavrepalanchok', 'Chitwan', 'Kaski', 'Morang', 'Sunsari', 'Rupandehi', 'Jhapa'];
+const HEARD = ['Social media', 'Friends', 'School / college', 'Website', 'Other'];
 
-type Draft = Omit<Registration, 'edition_id' | 'guardian_name' | 'guardian_phone'> & { guardian_name: string; guardian_phone: string };
+const CONFIRM: Record<TeamType, string[]> = {
+  school: [
+    'We confirm that all team members are currently students of the registered school.',
+    'We agree to follow the event rules and guidelines.',
+    'We confirm that the submitted information is accurate.',
+  ],
+  independent: ['We confirm that all team members are eligible students.', 'We agree to follow the event rules and guidelines.', 'We confirm that the submitted information is accurate.'],
+};
 
-function Field({
-  label,
-  error,
-  children,
-}: {
-  label: string;
-  error?: string;
-  children: React.ReactNode;
-}) {
+type M = Required<Member>;
+const emptyMember = (): M => ({ name: '', email: '', phone: '', grade: '', school: '' });
+
+type Draft = {
+  team_type: TeamType;
+  team_name: string;
+  size: number;
+  school: string;
+  school_address: string;
+  school_email: string;
+  school_phone: string;
+  coordinator_name: string;
+  coordinator_email: string;
+  coordinator_phone: string;
+  members: M[];
+  guardian_name: string;
+  guardian_phone: string;
+  heard_from: string;
+  needs_members: '' | 'yes' | 'no';
+  confirms: boolean[];
+};
+
+function Field({ label, error, children, wide }: { label: string; error?: string; children: React.ReactNode; wide?: boolean }) {
   return (
-    <label className="block">
+    <label className={`block ${wide ? 'sm:col-span-2' : ''}`}>
       <span className="label">{label}</span>
       {children}
       {error && <span className="mt-1.5 block text-[13px] text-[#ff6b6b]">{error}</span>}
@@ -40,18 +65,15 @@ function Field({
 export default function Register({ gl }: { gl: boolean }) {
   const sec = useReveal<HTMLElement>();
   const mobileGl = useMediaQuery('(max-width: 767px)');
-  const { current: e, contactEmail } = useSite();
+  const { current: e, contactEmail, brand } = useSite();
   const palette = usePalette();
-  const minM = Math.max(1, e?.team_min ?? 1);
-  const maxM = Math.max(minM, e?.team_max ?? 1);
-  const isTeam = maxM > 1;
-  // who can join is set per edition (admin → Editions): its own levels and whether a guardian is needed
+  const minM = Math.max(1, e?.team_min ?? 3);
+  const maxM = Math.max(minM, e?.team_max ?? 4);
+  const sizes = Array.from({ length: maxM - minM + 1 }, (_, i) => minM + i);
   const levels = (e?.participant_levels ?? '')
     .split(',')
     .map((x) => x.trim())
     .filter(Boolean);
-  const levelLabel = levels.length && levels.every((l) => /^grade\b/i.test(l)) ? 'Grade' : 'Level, year or role';
-  const guardian = !!e?.needs_guardian;
 
   const [step, setStep] = useState(1);
   const [tried, setTried] = useState(false);
@@ -60,72 +82,143 @@ export default function Register({ gl }: { gl: boolean }) {
   const regId = useRef<string>(newId());
   const [sendError, setSendError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  // problems the database found (name / email / phone already used), keyed by field
+  const [serverErr, setServerErr] = useState<Record<string, string>>({});
+  const [nameTaken, setNameTaken] = useState(false);
 
   const [d, setD] = useState<Draft>(() => {
     const base: Draft = {
+      team_type: 'school',
       team_name: '',
+      size: minM,
       school: '',
-      district: '',
-      members: Array.from({ length: minM }, emptyMember),
+      school_address: '',
+      school_email: '',
+      school_phone: '',
+      coordinator_name: '',
+      coordinator_email: '',
+      coordinator_phone: '',
+      members: Array.from({ length: maxM }, emptyMember),
       guardian_name: '',
       guardian_phone: '',
-      consent: false,
+      heard_from: '',
+      needs_members: '',
+      confirms: [false, false, false],
     };
     try {
       const saved = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null');
-      return saved ? { ...base, ...saved, consent: false } : base;
+      return saved ? { ...base, ...saved, confirms: [false, false, false] } : base;
     } catch {
       return base;
     }
   });
+  const school = d.team_type === 'school';
+  const size = Math.min(Math.max(d.size, minM), maxM);
+  const members = d.members.slice(0, size);
 
-  // keep member count within the edition's limits if an admin changes them
+  // keep enough member slots if an admin changes the team size limits
   useEffect(() => {
-    setD((p) => {
-      let m = p.members.slice(0, maxM);
-      while (m.length < minM) m = [...m, emptyMember()];
-      return m.length === p.members.length ? p : { ...p, members: m };
-    });
-  }, [minM, maxM]);
+    setD((p) => (p.members.length >= maxM ? p : { ...p, members: [...p.members, ...Array.from({ length: maxM - p.members.length }, emptyMember)] }));
+  }, [maxM]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, consent: false }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...d, confirms: [false, false, false] }));
     } catch {
       /* storage unavailable */
     }
   }, [d]);
 
+  // live "already taken" check for the team name
+  useEffect(() => {
+    if (!e || d.team_name.trim().length < 2) return setNameTaken(false);
+    const t = setTimeout(() => teamNameAvailable(e.id, d.team_name).then((ok) => setNameTaken(!ok)), 450);
+    return () => clearTimeout(t);
+  }, [d.team_name, e]);
+
   const errors = useMemo(() => {
     const er: Record<string, string> = {};
-    if (isTeam && d.team_name.trim().length < 2) er.team_name = 'Give your team a name.';
-    if (d.school.trim().length < 2) er.school = 'Which school or college are you from?';
-    if (d.district.trim().length < 2) er.district = 'Add your district.';
-    d.members.forEach((m, i) => {
-      if (m.name.trim().length < 2) er[`m${i}name`] = 'Full name, please.';
-      if (!isEmail(m.email)) er[`m${i}email`] = 'A valid email address.';
-      // phones are optional per member, but one the team gives must be a real number
-      if (m.phone.trim() && !isPhone(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
-      if (!m.grade.trim()) er[`m${i}grade`] = levels.length ? 'Pick one.' : 'Add your level, year or role.';
-    });
-    if (!d.members.some((m) => isPhone(m.phone))) er.mphones = 'A phone number for at least one member is required.';
-    if (guardian) {
-      if (d.guardian_name.trim().length < 2) er.guardian_name = 'Parent or guardian’s name.';
-      // the guardian's number can be skipped only when they've agreed (box ticked)
-      if (d.guardian_phone.trim() ? !isPhone(d.guardian_phone) : !d.consent)
-        er.guardian_phone = d.guardian_phone.trim() ? 'A 10-digit Nepal mobile number.' : 'Add the guardian’s mobile, or tick the box below if they agree.';
-    } else if (!d.consent) er.consent = 'Please agree before you submit.';
-    return er;
-  }, [d, isTeam, guardian, levels.length]);
+    const need = (k: keyof Draft, msg: string) => {
+      if (String(d[k] ?? '').trim().length < 2) er[k] = msg;
+    };
+    const mail = (k: keyof Draft) => {
+      if (!isEmail(String(d[k]))) er[k] = 'A valid email address.';
+    };
+    const mob = (k: keyof Draft) => {
+      if (!isMobile(String(d[k]))) er[k] = 'A 10-digit Nepal mobile number (98…, 97… or 96…).';
+    };
 
-  const stepKeys: Record<number, (k: string) => boolean> = {
-    1: (k) => ['team_name', 'school', 'district'].includes(k),
-    2: (k) => k.startsWith('m'),
-    3: (k) => k.startsWith('guardian') || k === 'consent',
-    4: () => false,
-  };
+    need('team_name', 'Give your team a name.');
+    if (!er.team_name && nameTaken) er.team_name = 'This team name is already taken. Please choose another.';
+
+    if (school) {
+      need('school', 'The school or college name.');
+      need('school_address', 'The school’s address.');
+      mail('school_email');
+      mob('school_phone');
+      need('coordinator_name', 'The supervising teacher’s name.');
+      mail('coordinator_email');
+      mob('coordinator_phone');
+    } else {
+      need('guardian_name', 'A parent or guardian’s name.');
+      mob('guardian_phone');
+      if (!d.heard_from) er.heard_from = 'Pick one.';
+      if (!d.needs_members) er.needs_members = 'Pick one.';
+    }
+
+    const seenEmail = new Map<string, number>();
+    const seenPhone = new Map<string, number>();
+    members.forEach((m, i) => {
+      if (m.name.trim().length < 2) er[`m${i}name`] = 'Full name, please.';
+      if (!m.grade.trim()) er[`m${i}grade`] = levels.length ? 'Pick one.' : 'Add the grade or class.';
+      if (!school && m.school.trim().length < 2) er[`m${i}school`] = 'Their school or college.';
+      if (!isEmail(m.email)) er[`m${i}email`] = 'A valid email address.';
+      else {
+        const k = normEmail(m.email);
+        if (seenEmail.has(k)) er[`m${i}email`] = `Same email as Student ${seenEmail.get(k)! + 1}. Each student needs their own.`;
+        else seenEmail.set(k, i);
+      }
+      if (!isMobile(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
+      else {
+        const k = normPhone(m.phone);
+        if (seenPhone.has(k)) er[`m${i}phone`] = `Same number as Student ${seenPhone.get(k)! + 1}. Each student needs their own.`;
+        else seenPhone.set(k, i);
+      }
+    });
+
+    d.confirms.forEach((c, i) => {
+      if (!c) er[`confirm${i}`] = 'Please tick to continue.';
+    });
+    return { ...er, ...serverErr };
+  }, [d, school, members, levels.length, nameTaken, serverErr]);
+
+  // which fields belong to which step
+  const stepKeys: Record<number, (k: string) => boolean> = school
+    ? {
+        1: (k) => k.startsWith('school'),
+        2: (k) => k.startsWith('coordinator') || k === 'team_name',
+        3: (k) => /^m\d/.test(k),
+        4: (k) => k.startsWith('confirm'),
+      }
+    : {
+        1: (k) => k === 'team_name',
+        2: (k) => /^m\d/.test(k),
+        3: (k) => k.startsWith('guardian') || k === 'heard_from' || k === 'needs_members',
+        4: (k) => k.startsWith('confirm'),
+      };
+  const stepOf = (k: string) => Number(Object.keys(stepKeys).find((s) => stepKeys[Number(s)](k)) ?? 1);
   const stepValid = (s: number) => !Object.keys(errors).some(stepKeys[s]);
-  const err = (k: string) => (tried ? errors[k] : undefined);
+  const err = (k: string) => (tried || serverErr[k] ? errors[k] : undefined);
+
+  const set = (patch: Partial<Draft>) => {
+    setD((p) => ({ ...p, ...patch }));
+    // editing a field clears what the database said about it
+    if (Object.keys(serverErr).length) setServerErr({});
+  };
+  const setMember = (i: number, patch: Partial<M>) => {
+    setD((p) => ({ ...p, members: p.members.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
+    if (Object.keys(serverErr).length) setServerErr({});
+  };
 
   const next = async () => {
     if (!stepValid(step)) {
@@ -140,14 +233,28 @@ export default function Register({ gl }: { gl: boolean }) {
     if (!e || sending) return;
     setSending(true);
     setSendError(null);
+    const t = (s: string) => s.trim();
     try {
       await submitRegistration({
-        ...d,
         id: regId.current,
         edition_id: e.id,
-        team_name: isTeam ? d.team_name : d.members[0].name,
-        guardian_name: guardian ? d.guardian_name : null,
-        guardian_phone: guardian && d.guardian_phone.trim() ? d.guardian_phone : null,
+        team_type: d.team_type,
+        team_name: t(d.team_name),
+        school: school ? t(d.school) : null,
+        district: null,
+        school_address: school ? t(d.school_address) : null,
+        school_email: school ? t(d.school_email) : null,
+        school_phone: school ? t(d.school_phone) : null,
+        coordinator_name: school ? t(d.coordinator_name) : null,
+        coordinator_email: school ? t(d.coordinator_email) : null,
+        coordinator_phone: school ? t(d.coordinator_phone) : null,
+        members: members.map((m) => ({ name: t(m.name), email: t(m.email), phone: t(m.phone), grade: t(m.grade), ...(school ? {} : { school: t(m.school) }) })),
+        guardian_name: school ? null : t(d.guardian_name),
+        guardian_phone: school ? null : t(d.guardian_phone),
+        heard_from: school ? null : d.heard_from,
+        needs_members: school ? null : d.needs_members === 'yes',
+        confirmations: CONFIRM[d.team_type],
+        consent: true,
       });
       setDone(true);
       setStep(5);
@@ -157,16 +264,130 @@ export default function Register({ gl }: { gl: boolean }) {
         /* ignore */
       }
     } catch (x) {
-      setSendError((x as Error).message || 'Something went wrong. Please try again.');
+      if (x instanceof RegistrationClash) {
+        // point at the exact field, and go back to its step
+        let key = 'team_name';
+        if (x.kind === 'email') key = `m${Math.max(0, members.findIndex((m) => normEmail(m.email) === normEmail(x.value)))}email`;
+        if (x.kind === 'phone') key = `m${Math.max(0, members.findIndex((m) => normPhone(m.phone) === normPhone(x.value)))}phone`;
+        setServerErr({ [key]: x.message });
+        setStep(stepOf(key));
+        setSendError(null);
+      } else setSendError((x as Error).message || 'Something went wrong. Please try again.');
     } finally {
       setSending(false);
     }
   };
 
-  const setMember = (i: number, patch: Partial<Member>) =>
-    setD((p) => ({ ...p, members: p.members.map((m, j) => (j === i ? { ...m, ...patch } : m)) }));
-
   if (!e) return null;
+
+  const studentFields = (
+    <div className="space-y-5 pt-6">
+      {members.map((m, i) => (
+        <fieldset key={i} className="rounded-2xl border border-line p-4 sm:p-5">
+          <legend className="px-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
+            Student {i + 1}
+            {i === 0 ? ' · team leader' : ''}
+          </legend>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field label="Full name" error={err(`m${i}name`)}>
+              <input className="field" value={m.name} aria-invalid={!!err(`m${i}name`)} onChange={(x) => setMember(i, { name: x.target.value })} autoComplete={i === 0 ? 'name' : 'off'} />
+            </Field>
+            <Field label="Grade / class" error={err(`m${i}grade`)}>
+              {levels.length ? (
+                <select className="field" value={m.grade} aria-invalid={!!err(`m${i}grade`)} onChange={(x) => setMember(i, { grade: x.target.value })}>
+                  <option value="">Select</option>
+                  {levels.map((l) => (
+                    <option key={l}>{l}</option>
+                  ))}
+                </select>
+              ) : (
+                <input className="field" value={m.grade} placeholder="e.g. Grade 12" aria-invalid={!!err(`m${i}grade`)} onChange={(x) => setMember(i, { grade: x.target.value })} maxLength={60} />
+              )}
+            </Field>
+            {!school && (
+              <Field label="School / college name" error={err(`m${i}school`)} wide>
+                <input className="field" value={m.school} aria-invalid={!!err(`m${i}school`)} onChange={(x) => setMember(i, { school: x.target.value })} />
+              </Field>
+            )}
+            <Field label={school ? 'School or personal email' : 'Email'} error={err(`m${i}email`)}>
+              <input className="field" type="email" value={m.email} aria-invalid={!!err(`m${i}email`)} onChange={(x) => setMember(i, { email: x.target.value })} autoComplete={i === 0 ? 'email' : 'off'} />
+            </Field>
+            <Field label="Contact number" error={err(`m${i}phone`)}>
+              <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={m.phone} aria-invalid={!!err(`m${i}phone`)} onChange={(x) => setMember(i, { phone: x.target.value })} autoComplete={i === 0 ? 'tel' : 'off'} />
+            </Field>
+          </div>
+        </fieldset>
+      ))}
+      <p className="text-[13px] text-muted">Every student needs their own email and phone number, and they can’t already be in another team.</p>
+    </div>
+  );
+
+  const teamFields = (
+    <>
+      <Field label="Team name" error={err('team_name')} wide>
+        <input className="field" value={d.team_name} aria-invalid={!!err('team_name')} onChange={(x) => set({ team_name: x.target.value })} autoComplete="off" maxLength={60} />
+        {!err('team_name') && nameTaken && <span className="mt-1.5 block text-[13px] text-[#ffcf5a]">This name is already taken.</span>}
+      </Field>
+      <Field label="Number of team members">
+        <select className="field" value={size} onChange={(x) => set({ size: Number(x.target.value) })}>
+          {sizes.map((n) => (
+            <option key={n} value={n}>
+              {n} students
+            </option>
+          ))}
+        </select>
+      </Field>
+    </>
+  );
+
+  const confirmFields = (
+    <div className="pt-6">
+      <div className="space-y-3">
+        {CONFIRM[d.team_type].map((text, i) => (
+          <label key={i} className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 ${err(`confirm${i}`) ? 'border-[#ff6b6b]/60' : 'border-line'}`}>
+            <input
+              type="checkbox"
+              className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]"
+              checked={d.confirms[i]}
+              onChange={(x) => set({ confirms: d.confirms.map((c, k) => (k === i ? x.target.checked : c)) })}
+            />
+            <span className="text-[15px]">{text.replace('the event', `the ${brand} event`)}</span>
+          </label>
+        ))}
+      </div>
+      <dl className="mt-6">
+        <Fact k="Team" v={`${d.team_name} · ${size} students`} />
+        {school ? (
+          <>
+            <Fact k="School" v={d.school} />
+            <Fact k="Teacher" v={`${d.coordinator_name} · ${d.coordinator_phone}`} />
+          </>
+        ) : (
+          <Fact k="Guardian" v={`${d.guardian_name} · ${d.guardian_phone}`} />
+        )}
+        {members.map((m, i) => (
+          <Fact key={i} k={i === 0 ? 'Team leader' : `Student ${i + 1}`} v={`${m.name} · ${m.grade}`} />
+        ))}
+      </dl>
+      {sendError && <p className="mt-4 text-[14px] text-[#ff6b6b]">{sendError}</p>}
+    </div>
+  );
+
+  const typeSelect = (
+    <Field label="Registering as" wide>
+      <select
+        className="field"
+        value={d.team_type}
+        onChange={(x) => {
+          set({ team_type: x.target.value as TeamType });
+          setTried(false);
+        }}
+      >
+        <option value="school">School / organization team</option>
+        <option value="independent">Independent team (students on their own)</option>
+      </select>
+    </Field>
+  );
 
   return (
     <section id="register" ref={sec} className="gl-zone relative overflow-hidden py-[clamp(80px,12vh,140px)]">
@@ -194,10 +415,11 @@ export default function Register({ gl }: { gl: boolean }) {
             )}
           </h2>
           <p data-reveal className="mt-5 max-w-[40ch] text-[17px] text-muted">
-            Four short steps: your team, its members, {guardian ? 'a guardian' : 'a quick agreement'}, then a check. Your answers are saved on this device as you go.
+            Schools can register a team with a supervising teacher. Students whose school isn’t registering can form their own team, even across schools. Your answers are saved on this
+            device as you go.
           </p>
           <div data-reveal className="mt-8 flex flex-wrap items-center gap-2">
-            {[teamLabel(e.team_min, e.team_max), feeLabel(e.fee_npr)].map((x) => (
+            {[teamLabel(minM, maxM), feeLabel(e.fee_npr)].map((x) => (
               <span key={x} className="glass rounded-full px-3.5 py-1.5 text-[13px]">
                 {x}
               </span>
@@ -219,7 +441,21 @@ export default function Register({ gl }: { gl: boolean }) {
             </div>
           ) : (
             <div className="glass rounded-[calc(28px*var(--rk))] bg-bg/55 p-4 sm:p-6 md:p-8">
+              {!done && (
+                <div className="mb-5 border-b border-line pb-5">
+                  <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-accent">{e.title}</p>
+                  <h3 className="mt-1.5 text-[clamp(20px,2vw,24px)] font-semibold tracking-[-0.02em]" style={{ fontFamily: 'var(--font-heading)' }}>
+                    {brand} – {school ? 'School Team Registration Form' : 'Independent Student Team Registration Form'}
+                  </h3>
+                  <p className="mt-2 text-[14px] leading-relaxed text-muted">
+                    {school
+                      ? `Register your school's student team. A team has ${minM === maxM ? minM : `${minM} to ${maxM}`} students, and one teacher or school representative is the team coordinator.`
+                      : `Your school isn’t registering a team? Form your own. A team has ${minM === maxM ? minM : `${minM} to ${maxM}`} students, and students from different schools can team up.`}
+                  </p>
+                </div>
+              )}
               <Stepper
+                key={d.team_type}
                 step={step}
                 onStepChange={(s) => {
                   // indicators: only allow going back, or forward through valid steps
@@ -245,127 +481,94 @@ export default function Register({ gl }: { gl: boolean }) {
                   <div className="py-10 text-center" role="status">
                     <p className="eyebrow text-accent">Registered</p>
                     <p className="mx-auto mt-4 max-w-[22ch] text-[28px] font-medium tracking-[-0.02em]">
-                      {isTeam ? `${d.team_name} is in.` : 'You’re in.'} {e.venue ? `See you at ${e.venue.split(',')[0]}.` : 'We’ll send the venue soon.'}
+                      {d.team_name} is in. {e.venue ? `See you at ${e.venue.split(',')[0]}.` : 'We’ll send the venue soon.'}
                     </p>
                     <p className="mx-auto mt-3 max-w-[40ch] text-muted">We’ll email every member with the problem-day details.</p>
                   </div>
                 }
               >
-                <Step title="Team">
-                  <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
-                    {isTeam && (
-                      <div className="sm:col-span-2">
-                        <Field label="Team name" error={err('team_name')}>
-                          <input className="field" value={d.team_name} aria-invalid={!!err('team_name')} onChange={(x) => setD({ ...d, team_name: x.target.value })} autoComplete="off" />
-                        </Field>
-                      </div>
-                    )}
-                    <Field label={guardian ? 'School' : 'School, college or organisation'} error={err('school')}>
-                      <input className="field" value={d.school} aria-invalid={!!err('school')} onChange={(x) => setD({ ...d, school: x.target.value })} autoComplete="organization" />
-                    </Field>
-                    <Field label="District" error={err('district')}>
-                      <input className="field" list="districts" value={d.district} aria-invalid={!!err('district')} onChange={(x) => setD({ ...d, district: x.target.value })} />
-                      <datalist id="districts">
-                        {districts.map((x) => (
-                          <option key={x} value={x} />
-                        ))}
-                      </datalist>
-                    </Field>
-                  </div>
-                </Step>
-
-                <Step title="Members">
-                  <div className="space-y-6 pt-6">
-                    <p className={`rounded-xl border px-4 py-3 text-[14px] ${err('mphones') ? 'border-[#ff6b6b]/60 text-[#ff8f8f]' : 'border-line text-muted'}`} role={err('mphones') ? 'alert' : undefined}>
-                      {err('mphones') ?? 'Phone numbers are optional for each member, but at least one member must add one so we can reach the team.'}
-                    </p>
-                    {d.members.map((m, i) => (
-                      <fieldset key={i} className="rounded-2xl border border-line p-4 sm:p-5">
-                        <legend className="px-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
-                          {isTeam ? (i === 0 ? 'Member 1 · team lead' : `Member ${i + 1}`) : 'Your details'}
-                        </legend>
-                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                          <Field label="Full name" error={err(`m${i}name`)}>
-                            <input className="field" value={m.name} aria-invalid={!!err(`m${i}name`)} onChange={(x) => setMember(i, { name: x.target.value })} autoComplete={i === 0 ? 'name' : 'off'} />
+                {school
+                  ? [
+                      <Step key="s1" title="School">
+                        <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
+                          {typeSelect}
+                          <Field label="School / college name" error={err('school')} wide>
+                            <input className="field" value={d.school} aria-invalid={!!err('school')} onChange={(x) => set({ school: x.target.value })} autoComplete="organization" />
                           </Field>
-                          <Field label={levelLabel} error={err(`m${i}grade`)}>
-                            {levels.length ? (
-                              <select className="field" value={m.grade} aria-invalid={!!err(`m${i}grade`)} onChange={(x) => setMember(i, { grade: x.target.value })}>
-                                <option value="">Select</option>
-                                {levels.map((l) => (
-                                  <option key={l}>{l}</option>
-                                ))}
-                              </select>
-                            ) : (
-                              <input
-                                className="field"
-                                value={m.grade}
-                                placeholder="e.g. BSc IT, year 2"
-                                aria-invalid={!!err(`m${i}grade`)}
-                                onChange={(x) => setMember(i, { grade: x.target.value })}
-                                maxLength={60}
-                              />
-                            )}
+                          <Field label="School address" error={err('school_address')} wide>
+                            <input className="field" value={d.school_address} aria-invalid={!!err('school_address')} onChange={(x) => set({ school_address: x.target.value })} placeholder="e.g. Baneshwor, Kathmandu" />
                           </Field>
-                          <Field label="Email" error={err(`m${i}email`)}>
-                            <input className="field" type="email" inputMode="email" value={m.email} aria-invalid={!!err(`m${i}email`)} onChange={(x) => setMember(i, { email: x.target.value })} autoComplete={i === 0 ? 'email' : 'off'} />
+                          <Field label="School email" error={err('school_email')}>
+                            <input className="field" type="email" value={d.school_email} aria-invalid={!!err('school_email')} onChange={(x) => set({ school_email: x.target.value })} />
                           </Field>
-                          <Field label="Mobile (optional)" error={err(`m${i}phone`)}>
-                            <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={m.phone} aria-invalid={!!err(`m${i}phone`)} onChange={(x) => setMember(i, { phone: x.target.value })} autoComplete={i === 0 ? 'tel' : 'off'} />
+                          <Field label="School contact number (mobile)" error={err('school_phone')}>
+                            <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={d.school_phone} aria-invalid={!!err('school_phone')} onChange={(x) => set({ school_phone: x.target.value })} />
                           </Field>
                         </div>
-                        {isTeam && d.members.length > minM && i > 0 && (
-                          <button className="mt-4 text-[14px] text-muted underline-offset-4 hover:text-ink hover:underline" onClick={() => setD({ ...d, members: d.members.filter((_, j) => j !== i) })}>
-                            Remove member
-                          </button>
-                        )}
-                      </fieldset>
-                    ))}
-                    {isTeam && d.members.length < maxM && (
-                      <button className="btn btn-ghost w-full" onClick={() => setD({ ...d, members: [...d.members, emptyMember()] })}>
-                        Add member ({d.members.length}/{maxM})
-                      </button>
-                    )}
-                  </div>
-                </Step>
-
-                <Step title={guardian ? 'Guardian' : 'Agree'}>
-                  <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
-                    {guardian && (
-                      <>
-                    <Field label="Parent or guardian’s name" error={err('guardian_name')}>
-                      <input className="field" value={d.guardian_name} aria-invalid={!!err('guardian_name')} onChange={(x) => setD({ ...d, guardian_name: x.target.value })} />
-                    </Field>
-                    <Field label={d.consent ? 'Guardian’s mobile (optional)' : 'Guardian’s mobile'} error={err('guardian_phone')}>
-                      <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={d.guardian_phone} aria-invalid={!!err('guardian_phone')} onChange={(x) => setD({ ...d, guardian_phone: x.target.value })} />
-                    </Field>
-                      </>
-                    )}
-                    <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-line p-4 sm:col-span-2">
-                      <input type="checkbox" className="mt-1 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={d.consent} onChange={(x) => setD({ ...d, consent: x.target.checked })} />
-                      <span className="text-[15px]">
-                        {guardian
-                          ? `My parent or guardian agrees to my taking part in ${e.title}${e.venue ? ` at ${e.venue}` : ''}. (If you tick this, their mobile number is optional.)`
-                          : `${isTeam ? 'Everyone on our team agrees' : 'I agree'} to take part in ${e.title}, to follow the event rules, and to be contacted by BlinkBuzz about it.`}
-                        {err('consent') && <span className="mt-1.5 block text-[13px] text-[#ff6b6b]">{err('consent')}</span>}
-                      </span>
-                    </label>
-                  </div>
-                </Step>
-
-                <Step title="Check">
-                  <div className="pt-6">
-                    <dl>
-                      {isTeam && <Fact k="Team" v={d.team_name} />}
-                      <Fact k={guardian ? 'School' : 'From'} v={`${d.school}, ${d.district}`} />
-                      {d.members.map((m, i) => (
-                        <Fact key={i} k={isTeam ? `Member ${i + 1}` : 'Name'} v={`${m.name} · ${m.grade}`} />
-                      ))}
-                      {guardian && <Fact k="Guardian" v={`${d.guardian_name}${d.guardian_phone ? ` · ${d.guardian_phone}` : ""}${d.consent ? " · agreed" : ""}`} />}
-                    </dl>
-                    {sendError && <p className="mt-4 text-[14px] text-[#ff6b6b]">{sendError}</p>}
-                  </div>
-                </Step>
+                      </Step>,
+                      <Step key="s2" title="Teacher & team">
+                        <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
+                          <Field label="Supervising teacher / coordinator name" error={err('coordinator_name')} wide>
+                            <input className="field" value={d.coordinator_name} aria-invalid={!!err('coordinator_name')} onChange={(x) => set({ coordinator_name: x.target.value })} />
+                          </Field>
+                          <Field label="Coordinator email" error={err('coordinator_email')}>
+                            <input className="field" type="email" value={d.coordinator_email} aria-invalid={!!err('coordinator_email')} onChange={(x) => set({ coordinator_email: x.target.value })} />
+                          </Field>
+                          <Field label="Coordinator mobile" error={err('coordinator_phone')}>
+                            <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={d.coordinator_phone} aria-invalid={!!err('coordinator_phone')} onChange={(x) => set({ coordinator_phone: x.target.value })} />
+                          </Field>
+                          <div className="h-px bg-line sm:col-span-2" />
+                          {teamFields}
+                        </div>
+                      </Step>,
+                      <Step key="s3" title="Students">
+                        {studentFields}
+                      </Step>,
+                      <Step key="s4" title="Confirm">
+                        {confirmFields}
+                      </Step>,
+                    ]
+                  : [
+                      <Step key="i1" title="Team">
+                        <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
+                          {typeSelect}
+                          {teamFields}
+                          <p className="text-[13px] text-muted sm:col-span-2">Student 1 on the next step is the team leader, so you only enter their details once.</p>
+                        </div>
+                      </Step>,
+                      <Step key="i2" title="Students">
+                        {studentFields}
+                      </Step>,
+                      <Step key="i3" title="Guardian">
+                        <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
+                          <Field label="Parent / guardian name" error={err('guardian_name')}>
+                            <input className="field" value={d.guardian_name} aria-invalid={!!err('guardian_name')} onChange={(x) => set({ guardian_name: x.target.value })} />
+                          </Field>
+                          <Field label="Parent / guardian mobile" error={err('guardian_phone')}>
+                            <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={d.guardian_phone} aria-invalid={!!err('guardian_phone')} onChange={(x) => set({ guardian_phone: x.target.value })} />
+                          </Field>
+                          <div className="h-px bg-line sm:col-span-2" />
+                          <Field label={`How did you hear about ${brand}?`} error={err('heard_from')}>
+                            <select className="field" value={d.heard_from} aria-invalid={!!err('heard_from')} onChange={(x) => set({ heard_from: x.target.value })}>
+                              <option value="">Select</option>
+                              {HEARD.map((h) => (
+                                <option key={h}>{h}</option>
+                              ))}
+                            </select>
+                          </Field>
+                          <Field label="Need help finding more team members?" error={err('needs_members')}>
+                            <select className="field" value={d.needs_members} aria-invalid={!!err('needs_members')} onChange={(x) => set({ needs_members: x.target.value as Draft['needs_members'] })}>
+                              <option value="">Select</option>
+                              <option value="yes">Yes</option>
+                              <option value="no">No</option>
+                            </select>
+                          </Field>
+                        </div>
+                      </Step>,
+                      <Step key="i4" title="Confirm">
+                        {confirmFields}
+                      </Step>,
+                    ]}
               </Stepper>
 
               {!done && (

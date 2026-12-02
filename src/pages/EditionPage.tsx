@@ -19,18 +19,18 @@ const statusText = { planned: 'Planned', upcoming: 'Next up', live: 'Live now', 
 export default function EditionPage() {
   useSmoothScroll();
   const { slug } = useParams();
-  const { editions, media, sponsors, loading } = useSite();
+  const { editions, media, sponsors, loading, brand } = useSite();
   const head = useReveal<HTMLDivElement>();
   const line = useRef<HTMLSpanElement>(null);
   const list = useRef<HTMLOListElement>(null);
   const e = editions.find((x) => x.slug === slug);
 
-  const seoTitle = e ? `${e.title}${e.industry ? ` · ${e.industry}` : ''} | BlinkBuzz Hackathon Nepal` : 'Edition | BlinkBuzz Hackathon Nepal';
+  const seoTitle = e ? `${e.title}${e.industry ? ` · ${e.industry}` : ''} | ${brand}` : `Edition | ${brand}`;
   const seoDesc = e
-    ? `BlinkBuzz Hackathon ${e.title}${e.venue ? ` at ${e.venue}` : ''}${e.starts_at ? `, ${formatDate(e.starts_at)}` : ''}.${
+    ? `${brand} ${e.title}${e.venue ? ` at ${e.venue}` : ''}${e.starts_at ? `, ${formatDate(e.starts_at)}` : ''}.${
         e.audience && !/^to be announced$/i.test(e.audience) ? ` For ${e.audience.charAt(0).toLowerCase()}${e.audience.slice(1)}.` : ''
       }${!e.starts_at ? (e.venue ? ' Date to be announced.' : ' Date and venue to be announced.') : ''} Teams of ${teamLabel(e.team_min, e.team_max)}, ${feeLabel(e.fee_npr).toLowerCase()} entry. One real industry problem, one day to build the answer.`
-    : 'A BlinkBuzz Hackathon edition in Nepal.';
+    : `A ${brand} edition in Nepal.`;
   useSeo({
     title: seoTitle,
     description: seoDesc.slice(0, 300),
@@ -42,7 +42,7 @@ export default function EditionPage() {
         ? {
             '@context': 'https://schema.org',
             '@type': 'Event',
-            name: `BlinkBuzz Hackathon ${e.title}${e.industry ? ` · ${e.industry}` : ''}`,
+            name: `${brand} ${e.title}${e.industry ? ` · ${e.industry}` : ''}`,
             description: seoDesc,
             startDate: e.starts_at,
             endDate: e.ends_at ?? e.starts_at,
@@ -55,7 +55,7 @@ export default function EditionPage() {
               name: e.venue ?? 'Kathmandu',
               address: { '@type': 'PostalAddress', addressLocality: 'Kathmandu', addressCountry: 'NP' },
             },
-            organizer: { '@type': 'Organization', name: 'BlinkBuzz', url: SITE_URL },
+            organizer: { '@type': 'Organization', name: brand, url: SITE_URL },
             offers: {
               '@type': 'Offer',
               price: e.fee_npr,

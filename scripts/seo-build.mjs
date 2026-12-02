@@ -10,7 +10,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const SITE = (process.env.VITE_SITE_URL || 'https://www.blinkbuzz.com.np').replace(/\/$/, '');
 const base = (process.env.VITE_BASE || '/').replace(/\/?$/, '/');
-const html = readFileSync('dist/index.html', 'utf8');
+let html = readFileSync('dist/index.html', 'utf8');
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
@@ -34,6 +34,22 @@ if (url && key) {
   } catch (e) {
     console.warn('seo-build: could not reach Supabase, using the demo list:', e.message);
   }
+}
+
+// The site name is set in Admin → Brand; use it in the static pages too.
+let brand = 'BlinkBuzz';
+if (url && key) {
+  try {
+    const r = await fetch(`${url}/rest/v1/settings?select=value&key=eq.brand`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
+    const rows = r.ok ? await r.json() : [];
+    if (rows[0]?.value?.trim()) brand = rows[0].value.trim();
+  } catch {
+    /* keep the default */
+  }
+}
+if (brand !== 'BlinkBuzz') {
+  html = html.replace(/BlinkBuzz Hackathon/g, brand).replace(/BlinkBuzz/g, brand);
+  writeFileSync('dist/index.html', html);
 }
 
 /** Replace the head tags that differ per page. */
@@ -60,10 +76,10 @@ for (const e of editions) {
   const when = e.starts_at ? `, ${new Date(e.starts_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}` : '';
   const who = e.audience && !/^to be announced$/i.test(e.audience) ? ` For ${e.audience.charAt(0).toLowerCase()}${e.audience.slice(1)}.` : '';
   const tba = !e.venue && !e.starts_at ? ' Date and venue to be announced.' : !e.starts_at ? ' Date to be announced.' : '';
-  const description = `BlinkBuzz Hackathon ${name}${e.venue ? ` at ${e.venue}` : ''}${when}.${who}${tba} One real industry problem, one day to build the answer.`;
+  const description = `${brand} ${name}${e.venue ? ` at ${e.venue}` : ''}${when}.${who}${tba} One real industry problem, one day to build the answer.`;
   const path = `/edition/${e.slug}/`; // GitHub Pages serves folders with a trailing slash
   mkdirSync(`dist/edition/${e.slug}`, { recursive: true });
-  writeFileSync(`dist/edition/${e.slug}/index.html`, page({ title: `${name} | BlinkBuzz Hackathon Nepal`, description, path }));
+  writeFileSync(`dist/edition/${e.slug}/index.html`, page({ title: `${name} | ${brand}`, description, path }));
   urls.push({ loc: SITE + path, priority: e.status === 'planned' ? '0.5' : '0.8', changefreq: 'weekly' });
 }
 
@@ -74,6 +90,6 @@ writeFileSync(
     .join('\n')}\n</urlset>\n`,
 );
 
-writeFileSync('dist/404.html', page({ title: 'Page not found | BlinkBuzz Hackathon', description: 'This page does not exist.', path: '/404', robots: 'noindex, nofollow' }));
+writeFileSync('dist/404.html', page({ title: `Page not found | ${brand}`, description: 'This page does not exist.', path: '/404', robots: 'noindex, nofollow' }));
 
 console.log(`seo-build: ${urls.length} URLs in sitemap.xml (base ${base})`);

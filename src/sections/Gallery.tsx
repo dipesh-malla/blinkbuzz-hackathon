@@ -263,7 +263,7 @@ export default function Gallery() {
   const real = shown.filter((m) => m.kind === 'image');
   // Until there are enough event photos, coloured artwork fills the curve so the
   // gallery always looks complete. Real photos always come first.
-  const filler = real.length < FILL_TO ? (isDemo ? [] : demoMedia.slice(0, FILL_TO - real.length).map((m) => ({ ...m, id: `art-${m.id}`, alt: 'BlinkBuzz artwork' }))) : [];
+  const filler = real.length < FILL_TO ? (isDemo ? [] : demoMedia.slice(0, FILL_TO - real.length).map((m) => ({ ...m, id: `art-${m.id}`, alt: 'Hackathon artwork' }))) : [];
   const images = isDemo ? real : [...real, ...filler];
   const videos = shown.filter((m) => m.kind === 'video');
   const count = (id: string) => media.filter((m) => m.kind === 'image' && (id === 'all' || m.edition_id === id)).length;

@@ -64,6 +64,34 @@ export function newId(): string {
  * the server already saved it, the retry hits "already exists" and is
  * treated as success: never a lost registration, never a duplicate.
  */
+/** A registration the database refused because a name, email or phone is already used. */
+export class RegistrationClash extends Error {
+  kind: 'team_name' | 'email' | 'phone' | 'other';
+  value: string;
+  constructor(raw: string) {
+    const [code, value = ''] = raw.split(':');
+    const kind = code === 'team_name_taken' ? 'team_name' : code.includes('email') ? 'email' : code.includes('phone') ? 'phone' : 'other';
+    super(
+      kind === 'team_name'
+        ? 'That team name is already taken for this edition. Please choose another.'
+        : kind === 'email'
+          ? `${value || 'An email'} is already registered in another team.`
+          : kind === 'phone'
+            ? `The phone number ${value} is already registered in another team.`
+            : 'Some details are repeated. Please check the form.',
+    );
+    this.kind = kind;
+    this.value = value;
+  }
+}
+
+/** Live check while typing the team name (no other data is exposed). */
+export async function teamNameAvailable(editionId: string, name: string): Promise<boolean> {
+  if (isDemo || !supabase || name.trim().length < 2) return true;
+  const { data, error } = await supabase.rpc('team_name_available', { p_edition: editionId, p_name: name });
+  return error ? true : data !== false;
+}
+
 export async function submitRegistration(r: Registration): Promise<void> {
   if (isDemo || !supabase) {
     // Preview mode: pretend to save so the flow can be tested.
@@ -81,6 +109,8 @@ export async function submitRegistration(r: Registration): Promise<void> {
       return;
     }
     // retry only what a retry can fix: no connection, timeouts, server hiccups
+    // uniqueness checks in the database: tell the form which field to fix
+    if (error.code === 'P0001') throw new RegistrationClash(error.message);
     const retryable = status === 0 || status === 408 || status === 429 || status >= 500;
     if (error.code === '42501') last = 'Registration for this edition is closed.';
     else last = retryable ? 'The connection dropped. Please check your internet and press Submit again.' : error.message;

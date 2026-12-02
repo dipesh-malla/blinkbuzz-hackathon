@@ -30,8 +30,9 @@ const table = (rows: [string, unknown][]) =>
 const wrap = (title: string, body: string, foot: string) =>
   `<div style="font-family:system-ui,-apple-system,sans-serif;color:#0a1812;max-width:620px"><h2 style="margin:0 0 14px">${esc(title)}</h2>${body}<p style="color:#666;margin-top:22px;font-size:13px">${foot}</p></div>`;
 
+let senderName = 'BlinkBuzz';
 async function send(key: string, to: string[], subject: string, html: string, replyTo?: string) {
-  const from = Deno.env.get('NOTIFY_FROM') ?? 'BlinkBuzz <onboarding@resend.dev>';
+  const from = Deno.env.get('NOTIFY_FROM') ?? `${senderName.replace(/[<>"]/g, '')} <onboarding@resend.dev>`;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -56,6 +57,9 @@ Deno.serve(async (req) => {
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+  const { data: brandRow } = await db.from('settings').select('value').eq('key', 'brand').maybeSingle();
+  const BRAND = (brandRow?.value ?? '').trim() || 'BlinkBuzz';
+  senderName = BRAND;
   const recipients = async (setting: string) => {
     const { data } = await db.from('private_settings').select('value').eq('key', setting).maybeSingle();
     return (data?.value ?? '').split(/[,;\s]+/).filter((x: string) => x.includes('@')).slice(0, 5);
@@ -70,7 +74,7 @@ Deno.serve(async (req) => {
     const setting = body.to === 'partner' ? 'notifyEmail' : 'registrationEmail';
     const to = await recipients(setting);
     if (!to.length) return json({ ok: false, reason: 'Save an email address first.' });
-    const r = await send(key, to, 'BlinkBuzz test email', wrap('It works.', `<p>This is a test from the BlinkBuzz admin. New ${body.to === 'partner' ? 'partner requests' : 'team registrations'} will arrive at this address.</p>`, SITE));
+    const r = await send(key, to, `${BRAND} test email`, wrap('It works.', `<p>This is a test from the ${BRAND} admin. New ${body.to === 'partner' ? 'partner requests' : 'team registrations'} will arrive at this address.</p>`, SITE));
     return json(r.ok ? { ok: true, to } : { ok: false, reason: 'Resend refused the email.', detail: r.detail }, r.ok ? 200 : 502);
   }
 
@@ -87,22 +91,29 @@ Deno.serve(async (req) => {
     const { data: claimed } = await db.from('registrations').update({ notified_at: new Date().toISOString() }).eq('id', id).is('notified_at', null).select('id');
     if (!claimed?.length) return json({ ok: false, reason: 'already sent' });
 
-    const members = (r.members ?? []) as { name: string; email: string; phone: string; grade: string }[];
+    const members = (r.members ?? []) as { name: string; email: string; phone: string; grade: string; school?: string }[];
+    const indep = r.team_type === 'independent';
+    const td = 'padding:6px 10px 6px 0';
     const list = members
-      .map((m, i) => `<tr><td style="padding:6px 10px 6px 0;color:#666">${i + 1}</td><td style="padding:6px 10px 6px 0">${esc(m.name)}</td><td style="padding:6px 10px 6px 0">${esc(m.grade)}</td><td style="padding:6px 10px 6px 0">${esc(m.email)}</td><td style="padding:6px 0">${esc(m.phone || '–')}</td></tr>`)
+      .map((m, i) => `<tr><td style="${td};color:#666">${i + 1}${i === 0 ? ' (lead)' : ''}</td><td style="${td}">${esc(m.name)}</td><td style="${td}">${esc(m.grade)}</td>${indep ? `<td style="${td}">${esc(m.school || '–')}</td>` : ''}<td style="${td}">${esc(m.email)}</td><td style="padding:6px 0">${esc(m.phone || '–')}</td></tr>`)
       .join('');
     const edition = (r as { editions?: { title?: string } }).editions?.title ?? 'the hackathon';
     const html = wrap(
       `New team for ${edition}: ${r.team_name}`,
       table([
         ['Team', r.team_name],
-        ['School / college', r.school],
-        ['District', r.district],
-        ['Members', members.length],
-        ['Guardian', r.guardian_name ? `${r.guardian_name}${r.guardian_phone ? ` · ${r.guardian_phone}` : ''}` : null],
-        ['Guardian agreed online', r.guardian_name ? (r.consent ? 'Yes' : 'No, call the guardian') : null],
-      ]) + `<table style="border-collapse:collapse;margin-top:14px"><tr style="color:#666;font-size:13px"><td>#</td><td>Name</td><td>Level</td><td>Email</td><td>Phone</td></tr>${list}</table>`,
-      `All registrations: ${SITE}/admin → Registrations. Reply to this email to answer the team’s first member.`,
+        ['Registered as', indep ? 'Independent team' : 'School / organization team'],
+        ['School / organization', indep ? null : r.school],
+        ['School address', indep ? null : r.school_address],
+        ['School email', indep ? null : r.school_email],
+        ['School mobile', indep ? null : r.school_phone],
+        ['Supervising teacher', indep ? null : [r.coordinator_name, r.coordinator_phone, r.coordinator_email].filter(Boolean).join(' · ')],
+        ['Guardian', indep && r.guardian_name ? `${r.guardian_name}${r.guardian_phone ? ` · ${r.guardian_phone}` : ''}` : null],
+        ['Heard about us from', indep ? r.heard_from : null],
+        ['Needs help finding members', indep && r.needs_members != null ? (r.needs_members ? 'Yes' : 'No') : null],
+        ['Students', members.length],
+      ]) + `<table style="border-collapse:collapse;margin-top:14px"><tr style="color:#666;font-size:13px"><td>#</td><td>Name</td><td>Grade</td>${indep ? '<td>School / college</td>' : ''}<td>Email</td><td>Mobile</td></tr>${list}</table>`,
+      `All registrations: ${SITE}/admin → Registrations. Reply to this email to answer the team leader.`,
     );
     const first = members.find((m) => m.email)?.email;
     const s = await send(key, to, `New registration: ${r.team_name} (${edition})`, html, first);
@@ -122,7 +133,7 @@ Deno.serve(async (req) => {
     const { data: claimed } = await db.from('sponsor_requests').update({ notified_at: new Date().toISOString() }).eq('id', id).is('notified_at', null).select('id');
     if (!claimed?.length) return json({ ok: false, reason: 'already sent' });
     const html = wrap(
-      'New BlinkBuzz partner request',
+      `New ${BRAND} partner request`,
       table([
         ['Company', r.company],
         ['Contact', r.contact_name],

@@ -4,10 +4,9 @@ import { applyTheme, parseTheme, type Theme } from '../../config/theme';
 import AppearanceAdmin, { ThemePreview, type SavedPalette } from './AppearanceAdmin';
 import { site } from '../../config/site';
 import { useSite } from '../../lib/store';
-import { ErrorLine, F, Panel, shrinkImage, uploadFile } from './kit';
-import { Logo } from '../../components/Nav';
+import { ErrorLine, F, Panel } from './kit';
 
-const keys = ['logoUrl', 'brand', 'headline', 'tagline', 'contactEmail', 'sponsorEmail'] as const;
+const keys = ['headline', 'tagline', 'contactEmail', 'sponsorEmail'] as const;
 
 export default function SettingsAdmin() {
   const { settings, reload } = useSite();
@@ -35,8 +34,6 @@ export default function SettingsAdmin() {
 
   useEffect(() => {
     setV({
-      logoUrl: settings.logoUrl ?? '',
-      brand: settings.brand ?? site.brand,
       headline: settings.headline ?? site.headline,
       tagline: settings.tagline ?? site.tagline,
       contactEmail: settings.contactEmail ?? site.contactEmail,
@@ -107,40 +104,8 @@ export default function SettingsAdmin() {
         </div>
       </div>
 
-      <Panel title="Brand & contact">
+      <Panel title="Home page text & contact">
         <div className="grid grid-cols-1 gap-4">
-          <div className="flex items-center justify-between gap-4 rounded-xl border border-line bg-bg/50 p-4">
-            <Logo brand={v.brand || site.brand} src={v.logoUrl ?? ''} />
-            <div className="flex shrink-0 gap-2">
-              <label className="btn btn-ghost h-10 cursor-pointer px-4 text-[13px]">
-                Upload logo mark
-                <input
-                  type="file"
-                  accept="image/png,image/svg+xml,image/webp"
-                  className="sr-only"
-                  onChange={async (e) => {
-                    const f = e.target.files?.[0];
-                    if (!f) return;
-                    try {
-                      const url = await uploadFile(await shrinkImage(f, 256), 'brand');
-                      setV((old) => ({ ...old, logoUrl: url }));
-                    } catch (x) {
-                      setMsg((x as Error).message);
-                    }
-                  }}
-                />
-              </label>
-              {v.logoUrl && (
-                <button type="button" className="btn btn-ghost h-10 px-4 text-[13px]" onClick={() => setV((old) => ({ ...old, logoUrl: '' }))}>
-                  Use built-in mark
-                </button>
-              )}
-            </div>
-          </div>
-          <p className="-mt-2 text-[13px] text-muted">The built-in “B” mark follows your colours. Upload a square PNG or SVG (transparent background) to use your own file instead; save to publish.</p>
-          <F label="Brand name (“BlinkBuzz” shows as BLINK BUZZ in brand colours)">
-            <input className="field" value={v.brand ?? ''} maxLength={20} onChange={(e) => setV({ ...v, brand: e.target.value })} />
-          </F>
           <F label="Hero headline (the last two words get the gradient)">
             <input className="field" value={v.headline ?? ''} maxLength={60} onChange={(e) => setV({ ...v, headline: e.target.value })} />
           </F>

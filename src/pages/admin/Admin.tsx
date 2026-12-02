@@ -11,6 +11,7 @@ import SponsorsAdmin from './SponsorsAdmin';
 import MediaAdmin from './MediaAdmin';
 import FaqAdmin from './FaqAdmin';
 import SettingsAdmin from './SettingsAdmin';
+import BrandAdmin from './BrandAdmin';
 import TracksAdmin from './TracksAdmin';
 
 const tabs = [
@@ -20,6 +21,7 @@ const tabs = [
   { id: 'sponsors', label: 'Sponsors', C: SponsorsAdmin },
   { id: 'media', label: 'Gallery', C: MediaAdmin },
   { id: 'faq', label: 'FAQ', C: FaqAdmin },
+  { id: 'brand', label: 'Brand', C: BrandAdmin },
   { id: 'settings', label: 'Settings', C: SettingsAdmin },
 ] as const;
 
@@ -46,7 +48,8 @@ function Shell({ children, onSignOut }: { children: React.ReactNode; onSignOut?:
 }
 
 export default function Admin() {
-  useSeo({ title: 'Admin | BlinkBuzz', description: 'Organiser area.', path: '/admin', noindex: true });
+  const { brand } = useSite();
+  useSeo({ title: `Admin | ${brand}`, description: 'Organiser area.', path: '/admin', noindex: true });
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);

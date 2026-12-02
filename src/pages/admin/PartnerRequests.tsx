@@ -1,3 +1,4 @@
+import { useSite } from '../../lib/store';
 import { useMemo, useState } from 'react';
 import { supabase } from '../../lib/supabase';
 import type { RequestStatus, SponsorRequest } from '../../lib/types';
@@ -20,6 +21,7 @@ function toCsv(rows: SponsorRequest[]) {
 }
 
 export default function PartnerRequests({ onAddAsSponsor }: { onAddAsSponsor: (r: SponsorRequest) => void }) {
+  const { brand } = useSite();
   const { rows, setRows, error } = useTable<SponsorRequest & { id: string }>('sponsor_requests', 'created_at');
   const [filter, setFilter] = useState<'all' | RequestStatus>('all');
   const [q, setQ] = useState('');
@@ -113,7 +115,7 @@ export default function PartnerRequests({ onAddAsSponsor }: { onAddAsSponsor: (r
                   </td>
                   <td className="px-5 py-3 md:px-6">
                     {r.contact_name}
-                    <a className="block text-muted hover:text-ink" href={`mailto:${r.email}?subject=${encodeURIComponent('BlinkBuzz partnership')}`}>
+                    <a className="block text-muted hover:text-ink" href={`mailto:${r.email}?subject=${encodeURIComponent(`${brand} partnership`)}`}>
                       {r.email}
                     </a>
                     {r.phone && (

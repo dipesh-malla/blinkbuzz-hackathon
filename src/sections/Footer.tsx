@@ -2,10 +2,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { site } from '../config/site';
 import { useSite } from '../lib/store';
 import { scrollToId } from '../hooks/useSmoothScroll';
-import { Mark, Wordmark } from '../components/Nav';
+import { Logo, Mark, Wordmark } from '../components/Nav';
 
 export default function Footer() {
-  const { brand, contactEmail, sponsorEmail } = useSite();
+  const { brand, contactEmail, sponsorEmail, settings, logoUrl } = useSite();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const go = (id: string) => (pathname === '/' ? scrollToId(id) : navigate(`/#${id}`));
@@ -16,13 +16,17 @@ export default function Footer() {
       <div className="wrap relative">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           <div className="md:col-span-5">
-            <div className="flex items-center gap-3">
-              <Mark size={34} />
-              <p className="flex items-baseline gap-2 text-[22px] font-medium tracking-[-0.02em]">
-                <Wordmark brand={brand} className="text-[24px]" />
-                <span className="text-muted">Hackathon</span>
-              </p>
-            </div>
+            {settings.logoHasName === 'true' && logoUrl ? (
+              <Logo brand={brand} height={44} />
+            ) : (
+              <div className="flex items-center gap-3">
+                <Mark size={34} />
+                <p className="flex items-baseline gap-2 text-[22px] font-medium tracking-[-0.02em]">
+                  <Wordmark brand={brand} className="text-[24px]" />
+                  {!/hackathon/i.test(brand) && <span className="text-muted">Hackathon</span>}
+                </p>
+              </div>
+            )}
             <p className="mt-3 max-w-[38ch] text-[15px] text-muted">{site.location}. One real industry problem, every edition.</p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
@@ -84,7 +88,7 @@ export default function Footer() {
       </div>
       <div className="wrap relative flex flex-col gap-2 border-t border-line py-6 text-[13px] text-muted sm:flex-row sm:justify-between">
         <span>
-          © {new Date().getFullYear()} {site.company}. All rights reserved.
+          © {new Date().getFullYear()} {brand}. All rights reserved.
         </span>
         <span>Made in Kathmandu</span>
       </div>
