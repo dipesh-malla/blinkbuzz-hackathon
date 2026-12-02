@@ -681,44 +681,104 @@ export function Safety() {
 }
 
 /** A full-width call to register, with the days left. */
+const NUM_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];
+
+/** Climber on the summit at sunset (picture from the design, public/summit.webp). */
+function Summit() {
+  return (
+    <div className="rb-art" aria-hidden>
+      <img src={`${import.meta.env.BASE_URL}summit.webp`} alt="" loading="lazy" decoding="async" />
+    </div>
+  );
+}
+
+/** Registration band, just above the form: big promise, three facts, deadline bar, register button. */
 export function RegisterBand() {
   const { current: e } = useSite();
   const d = useDetails();
   if (!e?.registration_open) return null;
   const left = e.registration_closes ? daysTo(e.registration_closes) : null;
+  const tag = (has(d.tagline) ? d.tagline! : 'From pressure to possibility').replace(/[.\s]+$/, '');
+  const w = tag.split(/\s+/);
+  const last = w.pop() ?? '';
+  const line2 = w.length > 1 ? w.pop() : '';
+  const hoursN = parseInt(d.hours ?? '', 10) || 9;
+  const lead = has(d.ctaLead)
+    ? d.ctaLead!
+    : `Bring your team. Take on a real-world challenge.\nTurn ${NUM_WORDS[hoursN] ?? hoursN} hours of pressure into something meaningful.`;
+  const team = e.team_min === e.team_max ? `${e.team_min}` : `${e.team_min}–${e.team_max}`;
+  const freeToApply = e.fee_policy === 'after_selection' || !e.fee_npr;
+  const fee = `NPR ${e.fee_npr.toLocaleString('en-IN')}`;
+  const feeNote = !e.fee_npr
+    ? 'No fee for teams.'
+    : e.fee_policy === 'after_selection'
+      ? `${fee} per team, payable only after selection.`
+      : feePolicyText(e.fee_npr, e.fee_policy);
+  const stats = [
+    { icon: 'users', big: team, small: 'Members per team' },
+    { icon: 'clock', big: String(hoursN).padStart(2, '0'), small: 'Hours to build' },
+    freeToApply ? { icon: 'star', big: 'FREE', small: 'To apply' } : { icon: 'ticket', big: fee, small: 'Per team' },
+  ];
   return (
-    <section id="cta" className="relative py-[calc(var(--section-y)*0.6)]">
-      <div className="wrap">
-        <div data-reveal className="relative overflow-hidden rounded-[calc(30px*var(--rk))] border border-accent/40 bg-[radial-gradient(120%_140%_at_0%_0%,color-mix(in_oklab,var(--accent)_28%,transparent),transparent_60%),radial-gradient(100%_120%_at_100%_100%,color-mix(in_oklab,var(--accent2)_22%,transparent),transparent_60%)] p-8 md:p-12">
-          <div className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-            <div className="lg:col-span-8">
-              <p className="tag">Registration open</p>
-              <h2 className="h-section mt-4">
-                {has(d.tagline) ? d.tagline : 'Build something that matters.'}
-                <span className="text-muted">.</span>
-              </h2>
-              <p className="mt-4 max-w-[60ch] text-[16.5px] text-ink/80">
-                {teamLabel(e.team_min, e.team_max)} per team. {feePolicyText(e.fee_npr, e.fee_policy)}
-                {e.registration_closes ? ` Applications close ${formatDate(e.registration_closes)}.` : ''}
-              </p>
+    <section id="cta" className="rb">
+      <Summit />
+      <svg className="rb-curves" viewBox="0 0 1440 800" preserveAspectRatio="none" aria-hidden>
+        <path d="M0 0H190C120 40 60 110 0 190Z" fill="#ff851b" />
+        <path d="M0 150C70 80 140 30 230 0" stroke="#ff851b" strokeWidth="2" fill="none" opacity=".5" />
+        <path d="M0 700C130 750 300 778 520 790C320 798 140 785 0 770Z" fill="#ff851b" opacity=".9" />
+        <path d="M1440 560C1330 660 1180 735 960 770C1180 760 1330 720 1440 690Z" fill="#ff851b" opacity=".95" />
+        <path d="M1440 470C1320 600 1170 700 960 780" stroke="#ff851b" strokeWidth="2" fill="none" opacity=".5" />
+      </svg>
+      <div className="wrap rb-in">
+        <p className="rb-pill">
+          <i />
+          Registration open
+        </p>
+        <h2 className="rb-title">
+          {w.join(' ')}
+          <br />
+          {line2} <span className="rb-hl">{last}.</span>
+        </h2>
+        <p className="rb-lead">{lead}</p>
+        <ul className="rb-stats">
+          {stats.map((s) => (
+            <li key={s.small}>
+              <Icon name={s.icon} size={34} />
+              <b>{s.big}</b>
+              <span>{s.small}</span>
+            </li>
+          ))}
+        </ul>
+        <div className="rb-bottom">
+          <div className="rb-deadline">
+            <span className="rb-cal">
+              <Icon name="calendar" size={26} />
+            </span>
+            <div className="rb-dl">
+              <span>Registration deadline</span>
+              <b>{e.registration_closes ? formatLong(e.registration_closes) : 'To be announced'}</b>
             </div>
-            <div className="flex flex-col items-start gap-4 lg:col-span-4 lg:items-end">
-              {left !== null && left >= 0 && (
-                <p className="text-right">
-                  <span className="grad-text text-[64px] font-semibold leading-none tracking-[-0.04em]">{left}</span>
-                  <span className="ml-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">days left to apply</span>
-                </p>
-              )}
-              <button className="btn btn-primary h-[52px] px-7" onClick={() => scrollToId('register')}>
-                Register your team
-              </button>
-            </div>
+            {left !== null && left >= 0 && (
+              <div className="rb-left">
+                <b>{left}</b>
+                <span>{left === 1 ? 'day' : 'days'} left to apply</span>
+              </div>
+            )}
+            <p className="rb-fee">{feeNote}</p>
           </div>
+          <button type="button" className="rb-btn" onClick={() => scrollToId('register')}>
+            Register your team
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
         </div>
       </div>
     </section>
   );
 }
+const formatLong = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kathmandu' });
 
 export function PartnerWithUs() {
   const { sponsorEmail, brand } = useSite();
@@ -869,9 +929,9 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'judging', label: 'Judging' },
   { id: 'prizes', label: 'Prizes' },
   { id: 'safety', label: 'Safety' },
-  { id: 'cta', label: 'Register banner', hint: 'with days left to apply' },
   { id: 'orbit', label: 'Editions (planets)' },
   { id: 'showcase', label: 'Winning projects' },
+  { id: 'cta', label: 'Register banner', hint: 'with days left to apply' },
   { id: 'register', label: 'Registration form' },
   { id: 'faq', label: 'FAQ' },
   { id: 'sponsors', label: 'Sponsors' },
@@ -886,11 +946,11 @@ export const TONES = [
   { id: 'orange', label: 'Orange' },
 ];
 /** sections with their own fixed look (3D views or a designed background) */
-export const FIXED_TONE = new Set(['facts', 'challenges', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
+export const FIXED_TONE = new Set(['facts', 'challenges', 'cta', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
 /** Forest & Citrus flow: dark hero → ivory → sage → photo band → ivory steps → dark dates → … → dark registration and footer */
 export const DEFAULT_TONES: Record<string, string> = {
   about: 'ivory', challenges: 'forest', tracks: 'dark', schedule: 'ivory', judging: 'forest',
-  safety: 'ivory', cta: 'orange', showcase: 'forest', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
+  safety: 'ivory', showcase: 'forest', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
 };
 /** old saved names → current ones */
 const TONE_ALIAS: Record<string, string> = { cream: 'ivory', black: 'forest' };

@@ -58,6 +58,8 @@ export type EditionDetails = {
   /** home-page sections switched off in Admin → Event page */
   hidden?: string[];
   whoTitle?: string;
+  /** lines under the registration band headline */
+  ctaLead?: string;
   whoLead?: string;
   /** picture beside "Who can join", e.g. /who-students.webp or an uploaded URL */
   whoImage?: string;

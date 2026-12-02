@@ -257,7 +257,8 @@ export default function EventPageAdmin() {
 
       <Block title="Name and tagline" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
         {text('fullName', 'Full name (e.g. Nepal Innovation, Research & eXperimentation)', { wide: true })}
-        {text('tagline', 'Tagline', { placeholder: 'From pressure to possibility' })}
+        {text('tagline', 'Tagline (also the registration band headline; last word turns orange)', { placeholder: 'From pressure to possibility' })}
+        {text('ctaLead', 'Lines under it in the registration band', { area: 2, placeholder: 'Bring your team. Take on a real-world challenge.' })}
         {text('organiser', 'Organised by', { placeholder: 'Blink Buzz Creation' })}
         <p className="text-[13px] text-muted sm:col-span-2">Fee, prize pool, dates, venue and team size are in Key details above. The site name and logo are in the Brand tab.</p>
       </Block>

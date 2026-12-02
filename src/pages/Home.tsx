@@ -108,10 +108,10 @@ export default function Home() {
             {show('judging') && T('judging', <Judging />)}
             {show('prizes') && <Prizes />}
             {show('safety') && T('safety', <Safety />)}
-            {show('cta') && T('cta', <RegisterBand />)}
             {show('orbit') && <Editions />}
             {show('showcase') && T('showcase', <Showcase />)}
             {settingOn(settings.showGallery) && <Gallery />}
+            {show('cta') && <RegisterBand />}
             {show('register') && <Register gl={gl} />}
             {show('faq') && T('faq', <Faq />)}
             {show('sponsors') && T('sponsors', <Sponsors />)}
