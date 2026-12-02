@@ -13,6 +13,7 @@ import Sponsors from '../sections/Sponsors';
 import Faq from '../sections/Faq';
 import Register from '../sections/Register';
 import Footer from '../sections/Footer';
+import { About, Contact, FactsStrip, Judging, KeyDates, PartnerWithUs, Prizes, Safety, Schedule, WhoCanJoin } from '../sections/EventInfo';
 import { SectionsSkeleton } from '../components/Skeleton';
 import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
@@ -26,9 +27,11 @@ export default function Home() {
   useSmoothScroll();
   const { loading, error, current, faqs, settings, brand } = useSite();
   useSeo({
-    title: `${brand} | Hackathon Series in Nepal`,
+    title: current?.starts_at ? `${brand} Hackathon | ${formatDate(current.starts_at)}, ${current.venue?.split(' (')[0] ?? 'Nepal'}` : `${brand} | Hackathon in Nepal`,
     description:
-      `${brand} is a hackathon series in Nepal. Every edition brings one real industry problem, and teams spend the day building the answer. Edition 01 is for high school students at TechSpire College, Kathmandu.`,
+      current?.details?.about?.trim()
+        ? `${brand}${current.details.fullName ? ` (${current.details.fullName})` : ''}: ${current.details.about.split('\n')[0]}`.slice(0, 300)
+        : `${brand} is a hackathon series in Nepal.`,
     path: '/',
     jsonLd: {
       '@context': 'https://schema.org',
@@ -54,7 +57,7 @@ export default function Home() {
                 image: [OG_IMAGE],
                 url: `${SITE_URL}/edition/${current.slug}/`,
                 location: { '@type': 'Place', name: current.venue ?? 'Kathmandu', address: { '@type': 'PostalAddress', addressLocality: 'Kathmandu', addressCountry: 'NP' } },
-                organizer: { '@type': 'Organization', name: brand, url: SITE_URL },
+                organizer: { '@type': 'Organization', name: current.details?.organiser || brand, url: SITE_URL },
                 offers: { '@type': 'Offer', price: current.fee_npr, priceCurrency: 'NPR', availability: 'https://schema.org/InStock', url: `${SITE_URL}/#register` },
               },
             ]
@@ -86,14 +89,24 @@ export default function Home() {
         {loading && !error && <SectionsSkeleton />}
         {!loading && (
           <>
-            <HowItWorks gl={gl} />
+            <FactsStrip />
+            <About />
+            <WhoCanJoin />
             <Tracks />
+            <HowItWorks gl={gl} />
+            <KeyDates />
+            <Schedule />
+            <Judging />
+            <Prizes />
+            <Safety />
             <Editions />
             <Showcase />
             {settingOn(settings.showGallery) && <Gallery />}
             <Sponsors />
+            <PartnerWithUs />
             <Register gl={gl} />
             <Faq />
+            <Contact />
           </>
         )}
       </main>

@@ -21,6 +21,8 @@ function ArrowUpRight({ size = 12 }: { size?: number }) {
 
 export default function Hero() {
   const { headline, tagline, current, tracks } = useSite();
+  const Word = current?.details?.challengeTitle?.trim() ? 'Challenge' : 'Track';
+  const word = Word === 'Challenge' ? 'a challenge' : 'a track';
   const palette = usePalette();
   const root = useRef<HTMLElement>(null);
   const cardA = useRef<HTMLDivElement>(null);
@@ -145,7 +147,7 @@ export default function Hero() {
 
           {/* track chips: tap to light a region */}
           <div data-enter className={timer ? 'mt-7 wide:mt-9 short:hidden' : 'mt-10 wide:mt-14'}>
-            <p className={`eyebrow mb-3 ${timer ? 'max-md:hidden' : ''}`}>Tap a track to light it up</p>
+            <p className={`eyebrow mb-3 ${timer ? 'max-md:hidden' : ''}`}>Tap {word} to light it up</p>
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Innovation tracks">
               {list.map((tr, i) => (
                 <button
@@ -180,7 +182,7 @@ export default function Hero() {
         <div className="pointer-events-none absolute right-[max(var(--edge),calc((100%-1440px)/2+var(--edge)))] top-[calc(var(--nav-h)+36px)] hidden w-[248px] flex-col gap-3 xl:flex">
           <div ref={cardA} className="glass pointer-events-auto rounded-[calc(22px*var(--rk))] bg-bg/55 p-4">
             <div className="flex items-start justify-between">
-              <span className="eyebrow">Track {String(active + 1).padStart(2, '0')}</span>
+              <span className="eyebrow">{Word} {String(active + 1).padStart(2, '0')}</span>
               <button onClick={() => scrollToId('tracks')} className="grid h-7 w-7 place-items-center rounded-full border border-line text-ink/80 transition-colors hover:text-ink" aria-label="See all tracks">
                 <ArrowUpRight />
               </button>

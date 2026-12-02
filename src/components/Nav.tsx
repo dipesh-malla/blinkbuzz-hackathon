@@ -4,12 +4,14 @@ import { scrollToId, stopScroll } from '../hooks/useSmoothScroll';
 import { settingOn, useSite } from '../lib/store';
 
 const links = [
+  { id: 'about', label: 'About' },
+  { id: 'tracks', label: 'Challenges' },
   { id: 'how', label: 'How it works' },
-  { id: 'tracks', label: 'Tracks' },
-  { id: 'orbit', label: 'Editions' },
+  { id: 'judging', label: 'Judging' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'sponsors', label: 'Sponsors' },
   { id: 'faq', label: 'FAQ' },
+  { id: 'contact', label: 'Contact' },
 ];
 
 /**
@@ -63,7 +65,14 @@ export function Logo({ brand, src, hasName, height = 32 }: { brand: string; src?
 export default function Nav() {
   const { brand, current, settings } = useSite();
   // hidden sections (Admin → Settings) drop out of the menu too
-  const shown = links.filter((l) => l.id !== 'gallery' || settingOn(settings.showGallery));
+  const d = current?.details ?? {};
+  const shown = links.filter((l) => {
+    if (l.id === 'gallery') return settingOn(settings.showGallery);
+    if (l.id === 'about') return !!d.about?.trim();
+    if (l.id === 'judging') return !!d.judging?.length;
+    if (l.id === 'tracks') return true;
+    return true;
+  });
   const [solid, setSolid] = useState(false);
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();

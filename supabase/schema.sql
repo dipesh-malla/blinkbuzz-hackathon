@@ -351,3 +351,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function public.team_name_available(uuid, text) from public;
 grant execute on function public.team_name_available(uuid, text) to anon, authenticated;
+
+-- ── Event page: fee policy and admin-editable page content ──
+alter table public.editions add column if not exists fee_policy text not null default 'after_selection' check (fee_policy in ('after_selection', 'on_apply_refundable', 'on_apply_nonrefundable'));
+alter table public.editions add column if not exists details jsonb not null default '{}'::jsonb;

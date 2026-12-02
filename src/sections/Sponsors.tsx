@@ -431,6 +431,12 @@ export default function Sponsors() {
   const [form, setForm] = useState<{ open: boolean; tier?: RequestTier }>({
     open: false,
   });
+  // "Request a partnership" in the Partner with us section opens this form
+  useEffect(() => {
+    const open = () => setForm({ open: true });
+    window.addEventListener('open-partner-form', open);
+    return () => window.removeEventListener('open-partner-form', open);
+  }, []);
   const closeForm = useCallback(() => setForm((f) => ({ ...f, open: false })), []);
 
   return (
@@ -441,7 +447,7 @@ export default function Sponsors() {
         </h2>
         <div data-reveal className="lg:col-span-5 lg:justify-self-end">
           <p className="lead max-w-[42ch]">
-            Each edition is shaped by one industry partner and carried by its sponsors. Slots for {current?.title ?? 'the next edition'} are open.
+            Sponsors and partners make every edition possible, and they never pick the winners. Slots for {current?.title ?? 'the next edition'} are open.
           </p>
           <button type="button" onClick={() => setForm({ open: true })} className="btn btn-primary mt-6">
             Become a partner <Arrow />

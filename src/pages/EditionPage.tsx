@@ -126,6 +126,14 @@ export default function EditionPage() {
               <div data-reveal className="mt-5 max-w-[58ch] text-[17px] text-muted">
                 {e.problem ? (
                   <p className="whitespace-pre-line text-ink">{e.problem}</p>
+                ) : e.details?.about?.trim() ? (
+                  <>
+                    {e.details.tagline && <p className="text-ink">{e.details.tagline}.</p>}
+                    <p className="mt-3 whitespace-pre-line">{e.details.about.split(/\n{2,}/)[0]}</p>
+                    <Link to="/#about" className="link-draw mt-3 inline-block text-ink">
+                      Read more on the home page
+                    </Link>
+                  </>
                 ) : planned ? (
                   <p>This edition is planned. Its industry, audience and dates are announced once the partner is confirmed.</p>
                 ) : (
@@ -148,7 +156,7 @@ export default function EditionPage() {
                 <Fact k="Venue" v={e.venue ?? 'To be announced'} />
                 <Fact k="Dates" v={dates} />
                 <Fact k="Team size" v={teamLabel(e.team_min, e.team_max)} />
-                <Fact k="Entry" v={feeLabel(e.fee_npr)} />
+                <Fact k="Entry" v={e.fee_npr > 0 ? `${feeLabel(e.fee_npr)} per team` : 'Free'} />
                 <div className="flex items-baseline justify-between gap-6 py-3.5">
                   <dt className="text-[14px] text-muted">Registration</dt>
                   <dd className="text-right text-[15px] font-medium">{e.registration_open ? (e.registration_closes ? `Open until ${formatDate(e.registration_closes)}` : 'Open') : 'Closed'}</dd>

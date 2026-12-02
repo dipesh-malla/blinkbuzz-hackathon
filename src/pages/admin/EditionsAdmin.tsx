@@ -27,6 +27,8 @@ const blank = (n: number): Partial<Edition> => ({
   needs_guardian: false,
   start_time: null,
   show_countdown: true,
+  fee_policy: 'after_selection',
+  details: {},
 });
 
 export default function EditionsAdmin() {
@@ -145,6 +147,13 @@ export default function EditionsAdmin() {
           </F>
           <F label="Entry fee in NPR (0 = free)">
             <input className="field" type="number" min={0} value={edit.fee_npr ?? 0} onChange={(e) => set({ fee_npr: Math.max(0, +e.target.value) })} />
+          </F>
+          <F label="When is the fee paid?">
+            <select className="field" value={edit.fee_policy ?? 'after_selection'} onChange={(e) => set({ fee_policy: e.target.value as Edition['fee_policy'] })}>
+              <option value="after_selection">After the team is selected (apply free)</option>
+              <option value="on_apply_refundable">When applying, refunded if not selected</option>
+              <option value="on_apply_nonrefundable">When applying, not refundable</option>
+            </select>
           </F>
           <div className="flex flex-col justify-end gap-3">
             <label className="flex items-center gap-3">

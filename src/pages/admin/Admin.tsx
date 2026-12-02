@@ -12,6 +12,7 @@ import MediaAdmin from './MediaAdmin';
 import FaqAdmin from './FaqAdmin';
 import SettingsAdmin from './SettingsAdmin';
 import BrandAdmin from './BrandAdmin';
+import EventPageAdmin from './EventPageAdmin';
 import TracksAdmin from './TracksAdmin';
 
 const tabs = [
@@ -21,6 +22,7 @@ const tabs = [
   { id: 'sponsors', label: 'Sponsors', C: SponsorsAdmin },
   { id: 'media', label: 'Gallery', C: MediaAdmin },
   { id: 'faq', label: 'FAQ', C: FaqAdmin },
+  { id: 'event', label: 'Event page', C: EventPageAdmin },
   { id: 'brand', label: 'Brand', C: BrandAdmin },
   { id: 'settings', label: 'Settings', C: SettingsAdmin },
 ] as const;

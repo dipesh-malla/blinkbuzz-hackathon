@@ -29,6 +29,43 @@ export type Edition = {
   needs_guardian?: boolean; // ask for a parent or guardian (participants under 18)
   start_time?: string | null; // "09:00" or "09:00:00", Nepal time; with starts_at it drives the countdown
   show_countdown?: boolean;
+  fee_policy?: FeePolicy;
+  details?: EditionDetails;
+};
+
+export type FeePolicy = 'after_selection' | 'on_apply_refundable' | 'on_apply_nonrefundable';
+type Txt = { text: string };
+/** Everything on the event page that the admin fills in (Admin → Event page). Empty parts stay hidden. */
+export type EditionDetails = {
+  fullName?: string;
+  tagline?: string;
+  organiser?: string;
+  dateNote?: string;
+  hours?: string;
+  places?: string;
+  about?: string;
+  disclaimer?: string;
+  statFigure?: string;
+  statText?: string;
+  statSource?: string;
+  statCaveat?: string;
+  eligibility?: Txt[];
+  challengeTitle?: string;
+  challengeIntro?: string;
+  steps?: { title: string; text: string }[];
+  judging?: { name: string; weight: string }[];
+  judgingNote?: string;
+  prizeItems?: Txt[];
+  prizeNote?: string;
+  safety?: Txt[];
+  packages?: { name: string; price: string; slots: string }[];
+  inKind?: string;
+  sponsorRules?: Txt[];
+  proposalUrl?: string;
+  contacts?: { name: string; phone: string }[];
+  schedule?: { time: string; length: string; session: string }[];
+  showSchedule?: string;
+  scheduleNote?: string;
 };
 
 export type SponsorTier = 'title' | 'powered' | 'gold' | 'sponsor' | 'partner' | 'community';

@@ -1,6 +1,6 @@
 import { supabase, isDemo } from './supabase';
 import { demoEditions, demoFaqs, demoMedia, demoSponsors, demoTracks } from './demo';
-import type { Edition, Faq, Media, Registration, Settings, Sponsor, SponsorRequest, Track } from './types';
+import type { Edition, Faq, FeePolicy, Media, Registration, Settings, Sponsor, SponsorRequest, Track } from './types';
 
 export async function getEditions(): Promise<Edition[]> {
   if (!supabase) return demoEditions;
@@ -160,6 +160,15 @@ export function formatDate(iso: string | null, fallback = 'To be announced') {
 
 export function feeLabel(fee: number) {
   return fee > 0 ? `NPR ${fee.toLocaleString('en-IN')}` : 'Free';
+}
+
+/** One line on when the fee is paid, from the edition's fee policy. */
+export function feePolicyText(fee: number, policy: FeePolicy = 'after_selection') {
+  if (fee <= 0) return 'Free to enter.';
+  const f = `${feeLabel(fee)} per team`;
+  if (policy === 'on_apply_refundable') return `${f}, paid when you apply and refunded in full if your team is not selected.`;
+  if (policy === 'on_apply_nonrefundable') return `${f}, paid when you apply. The fee is not refundable.`;
+  return `Applying is free. ${f} is paid only after your team is selected.`;
 }
 
 export function teamLabel(min: number, max: number) {

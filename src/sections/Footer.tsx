@@ -5,7 +5,8 @@ import { scrollToId } from '../hooks/useSmoothScroll';
 import { Logo, Mark, Wordmark } from '../components/Nav';
 
 export default function Footer() {
-  const { brand, contactEmail, sponsorEmail, settings, logoUrl } = useSite();
+  const { brand, contactEmail, sponsorEmail, settings, logoUrl, current } = useSite();
+  const d = current?.details ?? {};
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const go = (id: string) => (pathname === '/' ? scrollToId(id) : navigate(`/#${id}`));
@@ -27,7 +28,9 @@ export default function Footer() {
                 </p>
               </div>
             )}
-            <p className="mt-3 max-w-[38ch] text-[15px] text-muted">{site.location}. One real industry problem, every edition.</p>
+            <p className="mt-3 max-w-[38ch] text-[15px] text-muted">{d.fullName ? `${d.fullName}. ` : ''}
+              {d.organiser ? `Organised by ${d.organiser}, ${site.location}.` : `${site.location}.`}
+            </p>
           </div>
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-7">
             <div>
@@ -38,11 +41,21 @@ export default function Footer() {
                     {contactEmail}
                   </a>
                 </li>
-                <li>
-                  <a className="link-draw break-all" href={`mailto:${sponsorEmail}`}>
-                    {sponsorEmail}
-                  </a>
-                </li>
+                {sponsorEmail && sponsorEmail !== contactEmail && (
+                  <li>
+                    <a className="link-draw break-all" href={`mailto:${sponsorEmail}`}>
+                      {sponsorEmail}
+                    </a>
+                  </li>
+                )}
+                {(d.contacts ?? []).filter((c) => c.phone?.trim()).map((c) => (
+                  <li key={c.phone}>
+                    <a className="link-draw" href={`tel:${c.phone.replace(/[^\d+]/g, '')}`}>
+                      {c.name ? `${c.name}: ` : ''}
+                      {c.phone}
+                    </a>
+                  </li>
+                ))}
               </ul>
             </div>
             <div>
@@ -88,7 +101,7 @@ export default function Footer() {
       </div>
       <div className="wrap relative flex flex-col gap-2 border-t border-line py-6 text-[13px] text-muted sm:flex-row sm:justify-between">
         <span>
-          © {new Date().getFullYear()} {brand}. All rights reserved.
+          © {new Date().getFullYear()} {d.organiser || brand}. All rights reserved.
         </span>
         <span>Made in Kathmandu</span>
       </div>

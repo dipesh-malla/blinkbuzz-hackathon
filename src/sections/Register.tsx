@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Stepper, { Step } from '../components/reactbits/Stepper';
 import { Arrow, Fact, useReveal } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, newId, RegistrationClash, submitRegistration, teamLabel, teamNameAvailable } from '../lib/data';
+import { feeLabel, feePolicyText, newId, RegistrationClash, submitRegistration, teamLabel, teamNameAvailable } from '../lib/data';
 import { useMediaQuery, usePalette } from '../hooks/usePalette';
 import type { Member, TeamType } from '../lib/types';
 
@@ -369,6 +369,11 @@ export default function Register({ gl }: { gl: boolean }) {
           <Fact key={i} k={i === 0 ? 'Team leader' : `Student ${i + 1}`} v={`${m.name} · ${m.grade}`} />
         ))}
       </dl>
+      <p className="mt-6 rounded-2xl border border-line bg-bg/40 p-4 text-[14px] text-ink/80">
+        <span className="font-medium text-ink">Fee:</span> {feePolicyText(e.fee_npr, e.fee_policy)}
+        <br />
+        <span className="font-medium text-ink">Privacy:</span> we use these details only to run {brand} and contact your team, school and guardian about it. We never sell or publish them.
+      </p>
       {sendError && <p className="mt-4 text-[14px] text-[#ff6b6b]">{sendError}</p>}
     </div>
   );
@@ -419,7 +424,7 @@ export default function Register({ gl }: { gl: boolean }) {
             device as you go.
           </p>
           <div data-reveal className="mt-8 flex flex-wrap items-center gap-2">
-            {[teamLabel(minM, maxM), feeLabel(e.fee_npr)].map((x) => (
+            {[teamLabel(minM, maxM), e.fee_npr > 0 ? `${feeLabel(e.fee_npr)} per team` : 'Free'].map((x) => (
               <span key={x} className="glass rounded-full px-3.5 py-1.5 text-[13px]">
                 {x}
               </span>
