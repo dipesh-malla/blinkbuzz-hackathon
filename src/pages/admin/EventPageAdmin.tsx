@@ -299,9 +299,9 @@ export default function EventPageAdmin() {
         {lines('eligibility', 'Points in the card on the right (one line each)', 'e.g. Solo applicants can be matched with a team.')}
       </Block>
 
-      <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="Coloured cards with a moving picture: use them for the skills students build, or for challenge areas once you want to reveal them. The AI / FinTech tracks in the 3D brain are separate (Tracks tab)." {...block('challenges')}>
-        {text('challengeTitle', 'Heading', { placeholder: 'Skills you’ll sharpen.' })}
-        {text('challengeTag', 'Small label above the heading (also the menu name)', { placeholder: 'What you’ll gain' })}
+      <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="“The experience” band: dark with a 3D light bulb and six light cards. Each card's picture follows its name (think → magnifier, solutions → bulb, together → people, test → laptop, pitch → megaphone, pressure → stopwatch). In the heading, wrap words in *stars* to make them orange." {...block('challenges')}>
+        {text('challengeTitle', 'Heading (*stars* = orange)', { placeholder: 'More than a competition. A test of *what you can do.*' })}
+        {text('challengeTag', 'Small label above the heading (also the menu name)', { placeholder: 'The experience' })}
         {text('challengeLabel', 'Word on each card (Skill → “Skill 01”)', { placeholder: 'Skill' })}
         {text('challengeIntro', 'Intro line', { area: 2 })}
         <F label="Challenges" wide>

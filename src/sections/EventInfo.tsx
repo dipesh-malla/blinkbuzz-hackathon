@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Section } from '../components/ui';
-import TrackViz from '../components/TrackViz';
 import { useSite } from '../lib/store';
 import { feeLabel, feePolicyText, formatDate, teamLabel } from '../lib/data';
 import { scrollToId } from '../hooks/useSmoothScroll';
-import type { EditionDetails, TrackVisual } from '../lib/types';
+import Experience from './Experience';
+import type { EditionDetails } from '../lib/types';
 
 /**
  * Event-page sections for the current edition. Every block reads Admin → Event page,
@@ -306,39 +306,9 @@ export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   );
 }
 
-/** The problems teams choose from (Admin → Event page → Challenge areas). */
+/** Skills / challenge cards: "The experience" band (see Experience.tsx). */
 export function Challenges() {
-  const d = useDetails();
-  const items = list(d.challenges, 'name');
-  if (!items.length) return null;
-  return (
-    <Section id="challenges" tag={has(d.challengeTag) ? d.challengeTag : 'Challenge areas'}>
-      <Head title={has(d.challengeTitle) ? d.challengeTitle! : `${items.length} challenge areas.`} lead={d.challengeIntro} />
-      <div className="head-gap grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
-        {items.map((c, i) => {
-          const color = c.color || 'var(--accent)';
-          const span = items.length === 5 ? (i < 2 ? 'lg:col-span-3' : 'lg:col-span-2') : items.length % 3 === 0 ? 'lg:col-span-2' : 'lg:col-span-3';
-          return (
-            <article
-              key={i}
-              data-reveal={i % 3}
-              className={`glass card-lift group relative flex min-h-[260px] flex-col overflow-hidden rounded-[calc(26px*var(--rk))] p-6 md:p-7 ${span} ${items.length % 2 === 1 && i === items.length - 1 ? 'sm:col-span-2' : ''}`}
-            >
-              <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-45" style={{ background: color }} aria-hidden />
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{has(d.challengeLabel) ? d.challengeLabel : 'Challenge'} {String(i + 1).padStart(2, '0')}</span>
-              <h3 className="mt-2 text-[clamp(24px,2.2vw,30px)] font-medium leading-tight tracking-[-0.03em]" style={{ color, textShadow: `0 0 30px ${color}55` }}>
-                {c.name}
-              </h3>
-              {has(c.text) && <p className="relative mt-3 max-w-[38ch] text-[15.5px] text-muted">{c.text}</p>}
-              <div className="relative mt-auto h-[110px] pt-5">
-                <TrackViz visual={(c.visual || 'idea') as TrackVisual} color={color} />
-              </div>
-            </article>
-          );
-        })}
-      </div>
-    </Section>
-  );
+  return <Experience />;
 }
 
 /** Key dates from the edition timeline, with the next one highlighted. */
@@ -902,10 +872,10 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'cta', label: 'Register banner', hint: 'with days left to apply' },
   { id: 'orbit', label: 'Editions (planets)' },
   { id: 'showcase', label: 'Winning projects' },
-  { id: 'sponsors', label: 'Sponsors' },
-  { id: 'partner', label: 'Partner with us' },
   { id: 'register', label: 'Registration form' },
   { id: 'faq', label: 'FAQ' },
+  { id: 'sponsors', label: 'Sponsors' },
+  { id: 'partner', label: 'Partner with us' },
   { id: 'contact', label: 'Contact' },
 ];
 export const TONES = [
@@ -916,11 +886,11 @@ export const TONES = [
   { id: 'orange', label: 'Orange' },
 ];
 /** sections with their own fixed look (3D views or a designed background) */
-export const FIXED_TONE = new Set(['facts', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
+export const FIXED_TONE = new Set(['facts', 'challenges', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
 /** Forest & Citrus flow: dark hero → ivory → sage → photo band → ivory steps → dark dates → … → dark registration and footer */
 export const DEFAULT_TONES: Record<string, string> = {
   about: 'ivory', challenges: 'forest', tracks: 'dark', schedule: 'ivory', judging: 'forest',
-  safety: 'ivory', cta: 'orange', showcase: 'dark', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
+  safety: 'ivory', cta: 'orange', showcase: 'forest', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
 };
 /** old saved names → current ones */
 const TONE_ALIAS: Record<string, string> = { cream: 'ivory', black: 'forest' };

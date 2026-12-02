@@ -9,8 +9,8 @@ const links = [
   { id: 'how', label: 'How it works' },
   { id: 'judging', label: 'Judging' },
   { id: 'gallery', label: 'Gallery' },
-  { id: 'sponsors', label: 'Sponsors' },
   { id: 'faq', label: 'FAQ' },
+  { id: 'sponsors', label: 'Sponsors' },
   { id: 'contact', label: 'Contact' },
 ];
 

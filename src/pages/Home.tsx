@@ -112,10 +112,10 @@ export default function Home() {
             {show('orbit') && <Editions />}
             {show('showcase') && T('showcase', <Showcase />)}
             {settingOn(settings.showGallery) && <Gallery />}
-            {show('sponsors') && T('sponsors', <Sponsors />)}
-            {show('partner') && T('partner', <PartnerWithUs />)}
             {show('register') && <Register gl={gl} />}
             {show('faq') && T('faq', <Faq />)}
+            {show('sponsors') && T('sponsors', <Sponsors />)}
+            {show('partner') && T('partner', <PartnerWithUs />)}
             {show('contact') && T('contact', <Contact />)}
           </>
         )}
