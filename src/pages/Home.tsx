@@ -100,8 +100,8 @@ export default function Home() {
           <>
             {show('facts') && <FactsStrip />}
             {show('about') && T('about', <About />)}
-            {show('who') && <WhoCanJoin waveTo={show('how') ? '#0b1913' : undefined} />}
-            {show('how') && <HowItWorks gl={gl} />}
+            {show('who') && <WhoCanJoin waveTo={show('how') ? '#f4f2e9' : undefined} />}
+            {show('how') && <HowItWorks gl={gl} waveTo={show('challenges') ? '#dde8dd' : undefined} />}
             {show('challenges') && <Challenges />}
             {show('tracks') && T('tracks', <Tracks />)}
             {show('moments') && <Moments />}

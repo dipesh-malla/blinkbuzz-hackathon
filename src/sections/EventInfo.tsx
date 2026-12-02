@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Section } from '../components/ui';
 import { useSite } from '../lib/store';
-import { feeLabel, feePolicyText, filledDetails, fillTokens, formatDate, teamLabel } from '../lib/data';
+import { feeLabel, feePolicyText, filledDetails, formatDate, teamLabel } from '../lib/data';
 import { scrollToId } from '../hooks/useSmoothScroll';
 import Experience from './Experience';
 import type { EditionDetails } from '../lib/types';
@@ -228,7 +228,18 @@ export function About() {
   );
 }
 
-/** Who can join (ivory): student photo with two floating facts on the left, headline + compact eligibility rows on the right; a soft curve and the orange thread lead into How it works. */
+/** Highlight the last `n` words of a headline in orange. */
+function Hl({ text, n = 1 }: { text: string; n?: number }) {
+  const w = text.trim().split(/\s+/);
+  const k = Math.max(w.length - n, 0);
+  return (
+    <>
+      {w.slice(0, k).join(' ')} <span className="wj-hl">{w.slice(k).join(' ')}</span>
+    </>
+  );
+}
+
+/** Who can join: one wide photo band (students in the middle, plain green left and right), headline on the left, eligibility card on the right, curved edge into the next section. */
 export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   const { current: e } = useSite();
   const d = useDetails();
@@ -236,54 +247,49 @@ export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   if (!e || !items.length) return null;
   const title = has(d.whoTitle) ? d.whoTitle! : 'Your background doesn’t define your potential.';
   const lead = has(d.whoLead) ? d.whoLead! : e.audience;
-  const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-students.webp'}`;
-  const team = teamLabel(e.team_min, e.team_max).replace(' members', '');
-  const grades = fillTokens('{grades}', e).replace(/Grade (\d+) and Grade (\d+)/, 'Grade $1–$2');
+  const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-band.webp'}`;
   return (
-    <section id="who" className={`wc ${waveTo ? 'has-wave' : ''}`}>
-      <div className="wrap wc-grid">
-        <figure className="wc-photo" data-reveal>
-          <span className="wc-ring" aria-hidden />
-          <img src={img} alt="Students working together on a laptop" width={728} height={550} loading="lazy" decoding="async" />
-          <span className="wc-chip wc-chip--a">
-            <Icon name="cap" size={18} />
-            {grades}
-          </span>
-          <span className="wc-chip wc-chip--b">
-            <Icon name="users" size={18} />
-            Teams of {team}
-          </span>
-        </figure>
-        <div className="wc-text">
-          <Kicker>Who can join</Kicker>
-          <h2 data-reveal className="wc-title">
-            <Accent text={title} />
+    <section id="who" className={`wj ${waveTo ? 'has-wave' : ''}`}>
+      <img className="wj-band" src={img} alt="Students working together on a laptop" loading="lazy" decoding="async" />
+      <div className="wj-in">
+        <div className="wj-left">
+          <p className="wj-label">Who can join ?</p>
+          <h2 className="wj-title">
+            <Hl text={title} />
           </h2>
-          {has(lead) && (
-            <p data-reveal className="wc-lead">
-              {lead}
-            </p>
-          )}
-          <ul className="wc-list">
-            {items.map((t, i) => (
-              <li key={i} data-reveal={i % 3}>
-                <Icon name={iconFor(t)} size={20} />
-                <span>{t}</span>
-              </li>
-            ))}
-          </ul>
-          <a href="#how" className="wc-next" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
-            See how it works
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
-              <path d="M12 5v14M6 13l6 6 6-6" />
-            </svg>
-          </a>
+          {has(lead) && <p className="wj-lead">{lead}</p>}
+          <div className="wj-btns">
+            <a href="#register" className="wj-cta" onClick={(x) => (x.preventDefault(), scrollToId('register'))}>
+              Join the Challenge
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
+                <path d="M7 17L17 7M9 7h8v8" />
+              </svg>
+            </a>
+            <a href="#how" className="wj-more" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
+              <span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
+                  <path d="M7 4l13 8-13 8z" />
+                </svg>
+              </span>
+              Learn More
+            </a>
+          </div>
         </div>
+        <ul className="wj-card">
+          {items.map((t, i) => (
+            <li key={i}>
+              <span className="wj-ic">
+                <Icon name={iconFor(t)} size={24} />
+              </span>
+              <span>{t}</span>
+            </li>
+          ))}
+        </ul>
       </div>
       {waveTo && (
-        <svg className="wc-wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden>
-          <path d="M0 80 C 300 20, 640 120, 1000 70 S 1320 30, 1440 50 V120 H0Z" fill={waveTo} />
-          <path className="wc-wave-line" d="M0 80 C 300 20, 640 120, 1000 70 S 1320 30, 1440 50" fill="none" />
+        <svg className="wj-wave" viewBox="0 0 1536 90" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6 V90 H0Z" fill={waveTo} />
+          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6" fill="none" stroke="rgba(255,133,27,.45)" strokeWidth="1.5" />
         </svg>
       )}
     </section>

@@ -1093,13 +1093,6 @@ html.lenis body {
 .kd-label { color: #ffb36b; letter-spacing: .14em; }
 [data-tone='ivory'] .tag, [data-tone='cream'] .tag, [data-tone='sage'] .tag { color: var(--c-orange-text); }
 
-/* Prizes: centred heading over the deck (breaks the left/right run before Editions) */
-.pz-grid { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; gap: 24px; }
-.pz-grid > :first-child { display: grid; justify-items: center; max-width: 720px; }
-.pz-swoosh { margin-left: auto; margin-right: auto; }
-.pz-note { text-align: left; }
-.pz-deck { width: min(1100px, 100%); }
-
 /* Who can join: the photo crosses into How it works on wide screens */
 @media (min-width: 1000px) { .wc.has-wave .wc-photo { align-self: end; margin-bottom: 0; transform: translateY(150px); } }
 
