@@ -88,7 +88,7 @@ export default function EmailAlert({ settingKey, kind, label }: { settingKey: 'r
             ? saved
               ? `Emails go to ${saved}. Reply to one to answer the sender directly.`
               : 'Email sending is ready: add an address above.'
-            : 'Email sending isn’t switched on yet: add the RESEND_API_KEY secret in Supabase (see the README). Everything still saves here.'}
+            : 'Email sending isn’t switched on yet: set up the Gmail sender below (or the RESEND_API_KEY secret). Everything still saves here.'}
       </p>
       {msg && <p className={`mt-1 text-[13px] ${msg.ok ? 'text-accent' : 'text-[#ff6b6b]'}`}>{msg.text}</p>}
     </div>

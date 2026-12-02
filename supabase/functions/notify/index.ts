@@ -1,17 +1,23 @@
-// One email function for the site (uses Resend: https://resend.com).
+// One email function for the site (Gmail SMTP, or Resend: https://resend.com).
 //
 //   { kind: 'registration', id }   a team registered      → mails private_settings.registrationEmail
 //   { kind: 'partner', id }        a partner request came  → mails private_settings.notifyEmail
-//   { kind: 'test', to: 'registration' | 'partner' }  admin "Send test email" (admins only)
-//   { check: true }                 is email switched on?   → { configured }
+//   { kind: 'test', to: 'registration' | 'partner' | 'confirm' }  admin test emails (admins only)
+//   { check: true }                 is email switched on?   → { configured, smtp }
 //
-// Public calls only act on a row created in the last 15 minutes that hasn't been mailed yet,
-// and only ever mail the admin's own address, so the endpoint can't be used to spam anyone.
+// A new registration also emails the team leader a confirmation (Admin → Registrations →
+// "Confirmation to the team leader"), sent through Gmail SMTP from private_settings.smtpUser.
+//
+// Public calls only act on a row created in the last 15 minutes that hasn't been mailed yet
+// (each registration is mailed once), so the endpoint can't be used to send mail at will.
 //
 // Secrets (Supabase → Edge Functions → Secrets):
-//   RESEND_API_KEY  required
+//   SMTP_PASSWORD   Gmail app password of the sending address (private_settings.smtpUser). When set,
+//                   every email goes out through Gmail, so Resend isn't needed.
+//   RESEND_API_KEY  optional fallback for the admin alerts
 //   NOTIFY_FROM     optional, e.g. "BlinkBuzz <hello@blinkbuzz.com.np>" once the domain is verified in Resend
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import nodemailer from 'npm:nodemailer@6.9.16';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -31,14 +37,67 @@ const wrap = (title: string, body: string, foot: string) =>
   `<div style="font-family:system-ui,-apple-system,sans-serif;color:#0a1812;max-width:620px"><h2 style="margin:0 0 14px">${esc(title)}</h2>${body}<p style="color:#666;margin-top:22px;font-size:13px">${foot}</p></div>`;
 
 let senderName = 'BlinkBuzz';
-async function send(key: string, to: string[], subject: string, html: string, replyTo?: string) {
-  const from = Deno.env.get('NOTIFY_FROM') ?? `${senderName.replace(/[<>"]/g, '')} <onboarding@resend.dev>`;
+let smtpUser = '';
+const SMTP_PASSWORD = (Deno.env.get('SMTP_PASSWORD') ?? '').replace(/\s+/g, '');
+
+/** Gmail first (when the app password is set), otherwise Resend. */
+async function send(key: string | undefined, to: string[], subject: string, html: string, replyTo?: string): Promise<{ ok: boolean; detail: string }> {
+  const name = senderName.replace(/[<>"]/g, '');
+  if (SMTP_PASSWORD && smtpUser) {
+    try {
+      const t = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: smtpUser, pass: SMTP_PASSWORD } });
+      await t.sendMail({ from: `"${name}" <${smtpUser}>`, to: to.join(', '), subject, html, ...(replyTo ? { replyTo } : {}) });
+      return { ok: true, detail: '' };
+    } catch (e) {
+      return { ok: false, detail: `Gmail: ${(e as Error).message}` };
+    }
+  }
+  if (!key) return { ok: false, detail: 'No email service set up.' };
+  const from = Deno.env.get('NOTIFY_FROM') ?? `${name} <onboarding@resend.dev>`;
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from, to, subject, html, ...(replyTo ? { reply_to: replyTo } : {}) }),
   });
   return { ok: res.ok, detail: res.ok ? '' : await res.text() };
+}
+
+const fmtDate = (iso?: string | null) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Kathmandu' }) : '');
+const npr = (n: number) => `NPR ${n.toLocaleString('en-IN')}`;
+function feeRule(fee: number, policy?: string) {
+  if (!fee) return 'Taking part is free.';
+  if (policy === 'on_apply_refundable') return `The fee is ${npr(fee)} per team, paid now and refunded in full if your team is not selected.`;
+  if (policy === 'on_apply_nonrefundable') return `The fee is ${npr(fee)} per team and is not refundable.`;
+  return `The fee of ${npr(fee)} per team is paid only after your team is selected. We'll email you how to pay.`;
+}
+
+/** The confirmation the team leader receives. */
+// deno-lint-ignore no-explicit-any
+function leaderMail(r: any, ed: any, brand: string, note: string) {
+  const members = (r.members ?? []) as { name: string; grade?: string }[];
+  const lead = members[0]?.name?.split(' ')[0] || 'there';
+  const facts: [string, unknown][] = [
+    ['Team', r.team_name],
+    ['Registered as', r.team_type === 'independent' ? 'Independent team' : 'School / organization team'],
+    ['School', r.school],
+    ['Students', members.map((m, i) => `${i + 1}. ${m.name}${m.grade ? ` (${m.grade})` : ''}${i === 0 ? ' – team leader' : ''}`).join('\n')],
+    ['Event day', ed?.starts_at ? `${fmtDate(ed.starts_at)}${ed?.details?.dateNote ? ` (${ed.details.dateNote})` : ''}` : null],
+    ['Venue', ed?.venue],
+  ];
+  const html = wrap(
+    `You're registered for ${brand}!`,
+    `<p>Hi ${esc(lead)},</p><p>Thank you for registering <b>${esc(r.team_name)}</b> for ${esc(brand)}${ed?.title ? ` ${esc(ed.title)}` : ''}. We've received your application.</p>` +
+      table(facts) +
+      `<h3 style="margin:22px 0 8px">What happens next</h3><ol style="padding-left:18px;margin:0">` +
+      `<li style="margin:6px 0">We review applications and email selected teams${ed?.registration_closes ? ` after registration closes on ${esc(fmtDate(ed.registration_closes))}` : ''}.</li>` +
+      `<li style="margin:6px 0">${esc(feeRule(ed?.fee_npr ?? 0, ed?.fee_policy))}</li>` +
+      (ed?.needs_guardian ? `<li style="margin:6px 0">A parent or guardian signs consent for every participant under 18.</li>` : '') +
+      `</ol>` +
+      (note ? `<p style="margin-top:18px;white-space:pre-wrap">${esc(note)}</p>` : '') +
+      `<p style="margin-top:18px">Please share this email with your teammates. Questions? Just reply to this email.</p>`,
+    `${esc(brand)} · ${SITE}`,
+  );
+  return { subject: `${brand}: ${r.team_name} is registered`, html };
 }
 
 Deno.serve(async (req) => {
@@ -52,14 +111,16 @@ Deno.serve(async (req) => {
   }
 
   const key = Deno.env.get('RESEND_API_KEY');
-  if (body.check) return json({ configured: !!key });
-  if (!key) return json({ ok: false, reason: 'Email is not switched on: the RESEND_API_KEY secret is missing.' });
+  if (body.check) return json({ configured: !!key || !!SMTP_PASSWORD, resend: !!key, smtp: !!SMTP_PASSWORD });
+  if (!key && !SMTP_PASSWORD) return json({ ok: false, reason: 'Email is not switched on: add the SMTP_PASSWORD (Gmail) or RESEND_API_KEY secret in Supabase.' });
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: brandRow } = await db.from('settings').select('value').eq('key', 'brand').maybeSingle();
   const BRAND = (brandRow?.value ?? '').trim() || 'BlinkBuzz';
   senderName = BRAND;
+  const priv = async (k: string) => ((await db.from('private_settings').select('value').eq('key', k).maybeSingle()).data?.value ?? '').trim();
+  smtpUser = await priv('smtpUser');
   const recipients = async (setting: string) => {
     const { data } = await db.from('private_settings').select('value').eq('key', setting).maybeSingle();
     return (data?.value ?? '').split(/[,;\s]+/).filter((x: string) => x.includes('@')).slice(0, 5);
@@ -71,11 +132,21 @@ Deno.serve(async (req) => {
     const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
     const { data: isAdmin } = await asUser.rpc('is_admin');
     if (!isAdmin) return json({ ok: false, reason: 'Only admins can send a test email.' }, 403);
+    if (body.to === 'confirm') {
+      if (!SMTP_PASSWORD) return json({ ok: false, reason: 'Add the SMTP_PASSWORD secret in Supabase first (the Gmail app password).' });
+      if (!smtpUser) return json({ ok: false, reason: 'Save the sending Gmail address first.' });
+      const to = (await recipients('registrationEmail')).length ? await recipients('registrationEmail') : [smtpUser];
+      const { data: ed } = await db.from('editions').select('*').eq('is_current', true).maybeSingle();
+      const sample = { team_name: 'Sample Team', team_type: 'school', school: 'Your School', members: [{ name: 'Team Leader', email: to[0], grade: 'Grade 11' }, { name: 'Student Two', grade: 'Grade 11' }, { name: 'Student Three', grade: 'Grade 12' }] };
+      const m = leaderMail(sample, ed, BRAND, await priv('confirmNote'));
+      const r = await send(key, to, `[Test] ${m.subject}`, m.html, smtpUser);
+      return json(r.ok ? { ok: true, to } : { ok: false, reason: 'Gmail refused the email.', detail: r.detail }, r.ok ? 200 : 502);
+    }
     const setting = body.to === 'partner' ? 'notifyEmail' : 'registrationEmail';
     const to = await recipients(setting);
     if (!to.length) return json({ ok: false, reason: 'Save an email address first.' });
     const r = await send(key, to, `${BRAND} test email`, wrap('It works.', `<p>This is a test from the ${BRAND} admin. New ${body.to === 'partner' ? 'partner requests' : 'team registrations'} will arrive at this address.</p>`, SITE));
-    return json(r.ok ? { ok: true, to } : { ok: false, reason: 'Resend refused the email.', detail: r.detail }, r.ok ? 200 : 502);
+    return json(r.ok ? { ok: true, to } : { ok: false, reason: 'The email was refused.', detail: r.detail }, r.ok ? 200 : 502);
   }
 
   const id = String(body.id ?? '');
@@ -87,9 +158,20 @@ Deno.serve(async (req) => {
     const { data: r } = await db.from('registrations').select('*, editions(title, venue)').eq('id', id).is('notified_at', null).gte('created_at', since).maybeSingle();
     if (!r) return json({ ok: false, reason: 'nothing to send' });
     const to = await recipients('registrationEmail');
-    if (!to.length) return json({ ok: false, reason: 'no registration email set' });
+    const leader = ((r.members ?? [])[0]?.email ?? '').trim();
+    const confirmOn = (await priv('confirmLeader')) !== 'false' && !!SMTP_PASSWORD && !!smtpUser && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(leader);
+    if (!to.length && !confirmOn) return json({ ok: false, reason: 'no registration email set' });
     const { data: claimed } = await db.from('registrations').update({ notified_at: new Date().toISOString() }).eq('id', id).is('notified_at', null).select('id');
     if (!claimed?.length) return json({ ok: false, reason: 'already sent' });
+
+    // confirmation to the team leader
+    let leaderSent = false;
+    if (confirmOn) {
+      const { data: ed } = await db.from('editions').select('*').eq('id', r.edition_id).maybeSingle();
+      const m = leaderMail(r, ed, BRAND, await priv('confirmNote'));
+      leaderSent = (await send(key, [leader], m.subject, m.html, smtpUser)).ok;
+    }
+    if (!to.length) return json({ ok: true, leader: leaderSent });
 
     const members = (r.members ?? []) as { name: string; email: string; phone: string; grade: string; school?: string }[];
     const indep = r.team_type === 'independent';
@@ -117,11 +199,8 @@ Deno.serve(async (req) => {
     );
     const first = members.find((m) => m.email)?.email;
     const s = await send(key, to, `New registration: ${r.team_name} (${edition})`, html, first);
-    if (!s.ok) {
-      await db.from('registrations').update({ notified_at: null }).eq('id', id);
-      return json({ ok: false, reason: 'send failed', detail: s.detail }, 502);
-    }
-    return json({ ok: true });
+    if (!s.ok) return json({ ok: false, reason: 'send failed', detail: s.detail, leader: leaderSent }, 502);
+    return json({ ok: true, leader: leaderSent });
   }
 
   // ── new partner request ─────────────────────────────────────────

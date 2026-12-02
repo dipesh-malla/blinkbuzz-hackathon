@@ -20,4 +20,16 @@ export const supabase: SupabaseClient | null = url && key ? createClient(url, ke
 
 export const isDemo = !supabase;
 
+// open the connection to the database early, so the first request (and the form submit) skips the handshake
+if (url && typeof document !== 'undefined') {
+  const l = document.createElement('link');
+  l.rel = 'preconnect';
+  l.href = new URL(url).origin;
+  l.crossOrigin = 'anonymous';
+  document.head.appendChild(l);
+}
+/** Raw project URL and public key, for the few calls that skip the client (fast public form submits). */
+export const SUPABASE_URL = url ?? '';
+export const SUPABASE_KEY = key ?? '';
+
 export const MEDIA_BUCKET = 'media';

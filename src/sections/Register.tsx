@@ -5,6 +5,7 @@ import { Arrow, Fact, useReveal } from '../components/ui';
 import { useSite } from '../lib/store';
 import { feeLabel, feePolicyText, newId, RegistrationClash, submitRegistration, teamLabel, teamNameAvailable } from '../lib/data';
 import { useMediaQuery, usePalette } from '../hooks/usePalette';
+import { scrollToEl } from '../hooks/useSmoothScroll';
 import type { Member, TeamType } from '../lib/types';
 
 const RegisterTerrain = lazy(() => import('../components/three/RegisterTerrain'));
@@ -12,7 +13,9 @@ const RegisterTerrain = lazy(() => import('../components/three/RegisterTerrain')
 // Two forms in one: a school / organization team (school + supervising teacher)
 // or an independent team (each student's own school + a guardian). 4 steps either way.
 
-const DRAFT_KEY = 'reg-draft-v2';
+const DRAFT_KEY = 'reg-draft-v3';
+/** Students 1..N must give an email and mobile; later students may leave them blank. */
+const CONTACTS_REQUIRED = 3;
 const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s.trim());
 // Nepal mobile numbers only: 96/97/98 + 8 digits, optional +977
 const isMobile = (s: string) => /^(\+?977[-\s]?)?9[678]\d{8}$/.test(s.replace(/[\s-]/g, ''));
@@ -48,7 +51,7 @@ type Draft = {
   guardian_name: string;
   guardian_phone: string;
   heard_from: string;
-  needs_members: '' | 'yes' | 'no';
+  same_school: '' | 'yes' | 'no';
   confirms: boolean[];
 };
 
@@ -76,6 +79,19 @@ export default function Register({ gl }: { gl: boolean }) {
     .filter(Boolean);
 
   const [step, setStep] = useState(1);
+  // every Continue / Back puts the top of the form back under the menu, so the page doesn't jump around
+  const card = useRef<HTMLDivElement>(null);
+  const firstStep = useRef(true);
+  useEffect(() => {
+    if (firstStep.current) {
+      firstStep.current = false;
+      return;
+    }
+    const el = card.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top;
+    if (Math.abs(top - 96) > 24) scrollToEl(el);
+  }, [step]);
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
   // one id per registration: pressing Submit again after a dropped connection can't create a duplicate
@@ -102,7 +118,7 @@ export default function Register({ gl }: { gl: boolean }) {
       guardian_name: '',
       guardian_phone: '',
       heard_from: '',
-      needs_members: '',
+      same_school: '',
       confirms: [false, false, false],
     };
     try {
@@ -163,7 +179,8 @@ export default function Register({ gl }: { gl: boolean }) {
       need('guardian_name', 'A parent or guardian’s name.');
       mob('guardian_phone');
       if (!d.heard_from) er.heard_from = 'Pick one.';
-      if (!d.needs_members) er.needs_members = 'Pick one.';
+      if (!d.same_school) er.same_school = 'Pick one.';
+      else if (d.same_school === 'yes') need('school', 'The school or college name.');
     }
 
     const seenEmail = new Map<string, number>();
@@ -171,14 +188,20 @@ export default function Register({ gl }: { gl: boolean }) {
     members.forEach((m, i) => {
       if (m.name.trim().length < 2) er[`m${i}name`] = 'Full name, please.';
       if (!m.grade.trim()) er[`m${i}grade`] = levels.length ? 'Pick one.' : 'Add the grade or class.';
-      if (!school && m.school.trim().length < 2) er[`m${i}school`] = 'Their school or college.';
-      if (!isEmail(m.email)) er[`m${i}email`] = 'A valid email address.';
+      if (!school && d.same_school === 'no' && m.school.trim().length < 2) er[`m${i}school`] = 'Their school or college.';
+      // the first students must give an email and mobile; the rest may leave them blank
+      const must = i < CONTACTS_REQUIRED;
+      if (!m.email.trim() && !must) {
+        /* optional and empty */
+      } else if (!isEmail(m.email)) er[`m${i}email`] = 'A valid email address.';
       else {
         const k = normEmail(m.email);
         if (seenEmail.has(k)) er[`m${i}email`] = `Same email as Student ${seenEmail.get(k)! + 1}. Each student needs their own.`;
         else seenEmail.set(k, i);
       }
-      if (!isMobile(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
+      if (!m.phone.trim() && !must) {
+        /* optional and empty */
+      } else if (!isMobile(m.phone)) er[`m${i}phone`] = 'A 10-digit Nepal mobile number.';
       else {
         const k = normPhone(m.phone);
         if (seenPhone.has(k)) er[`m${i}phone`] = `Same number as Student ${seenPhone.get(k)! + 1}. Each student needs their own.`;
@@ -202,8 +225,8 @@ export default function Register({ gl }: { gl: boolean }) {
       }
     : {
         1: (k) => k === 'team_name',
-        2: (k) => /^m\d/.test(k),
-        3: (k) => k.startsWith('guardian') || k === 'heard_from' || k === 'needs_members',
+        2: (k) => /^m\d/.test(k) || k === 'same_school' || k === 'school',
+        3: (k) => k.startsWith('guardian') || k === 'heard_from',
         4: (k) => k.startsWith('confirm'),
       };
   const stepOf = (k: string) => Number(Object.keys(stepKeys).find((s) => stepKeys[Number(s)](k)) ?? 1);
@@ -240,7 +263,7 @@ export default function Register({ gl }: { gl: boolean }) {
         edition_id: e.id,
         team_type: d.team_type,
         team_name: t(d.team_name),
-        school: school ? t(d.school) : null,
+        school: school || d.same_school === 'yes' ? t(d.school) : null,
         district: null,
         school_address: school ? t(d.school_address) : null,
         school_email: school ? t(d.school_email) : null,
@@ -248,11 +271,11 @@ export default function Register({ gl }: { gl: boolean }) {
         coordinator_name: school ? t(d.coordinator_name) : null,
         coordinator_email: school ? t(d.coordinator_email) : null,
         coordinator_phone: school ? t(d.coordinator_phone) : null,
-        members: members.map((m) => ({ name: t(m.name), email: t(m.email), phone: t(m.phone), grade: t(m.grade), ...(school ? {} : { school: t(m.school) }) })),
+        members: members.map((m) => ({ name: t(m.name), email: t(m.email), phone: t(m.phone), grade: t(m.grade), ...(school ? {} : { school: d.same_school === 'yes' ? t(d.school) : t(m.school) }) })),
         guardian_name: school ? null : t(d.guardian_name),
         guardian_phone: school ? null : t(d.guardian_phone),
         heard_from: school ? null : d.heard_from,
-        needs_members: school ? null : d.needs_members === 'yes',
+        needs_members: null,
         confirmations: CONFIRM[d.team_type],
         consent: true,
       });
@@ -282,6 +305,33 @@ export default function Register({ gl }: { gl: boolean }) {
 
   const studentFields = (
     <div className="space-y-5 pt-6">
+      {!school && (
+        <div className="rounded-2xl border border-line p-4 sm:p-5">
+          <p className="text-[15px] font-medium">Are all students from the same school or college?</p>
+          <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Same school">
+            {(['yes', 'no'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="radio"
+                aria-checked={d.same_school === v}
+                onClick={() => set({ same_school: v })}
+                className={`h-10 rounded-full border px-5 text-[14px] transition-colors ${d.same_school === v ? 'border-accent bg-accent text-accent-ink' : 'border-line hover:border-ink/40'}`}
+              >
+                {v === 'yes' ? 'Yes, same school' : 'No, different schools'}
+              </button>
+            ))}
+          </div>
+          {err('same_school') && <span className="mt-1.5 block text-[13px] text-[#ff6b6b]">{err('same_school')}</span>}
+          {d.same_school === 'yes' && (
+            <div className="mt-4">
+              <Field label="School / college name" error={err('school')}>
+                <input className="field" value={d.school} aria-invalid={!!err('school')} onChange={(x) => set({ school: x.target.value })} />
+              </Field>
+            </div>
+          )}
+        </div>
+      )}
       {members.map((m, i) => (
         <fieldset key={i} className="rounded-2xl border border-line p-4 sm:p-5">
           <legend className="px-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
@@ -304,21 +354,23 @@ export default function Register({ gl }: { gl: boolean }) {
                 <input className="field" value={m.grade} placeholder="e.g. Grade 12" aria-invalid={!!err(`m${i}grade`)} onChange={(x) => setMember(i, { grade: x.target.value })} maxLength={60} />
               )}
             </Field>
-            {!school && (
+            {!school && d.same_school === 'no' && (
               <Field label="School / college name" error={err(`m${i}school`)} wide>
                 <input className="field" value={m.school} aria-invalid={!!err(`m${i}school`)} onChange={(x) => setMember(i, { school: x.target.value })} />
               </Field>
             )}
-            <Field label={school ? 'School or personal email' : 'Email'} error={err(`m${i}email`)}>
+            <Field label={`${school ? 'School or personal email' : 'Email'}${i >= CONTACTS_REQUIRED ? ' (optional)' : ''}`} error={err(`m${i}email`)}>
               <input className="field" type="email" value={m.email} aria-invalid={!!err(`m${i}email`)} onChange={(x) => setMember(i, { email: x.target.value })} autoComplete={i === 0 ? 'email' : 'off'} />
             </Field>
-            <Field label="Contact number" error={err(`m${i}phone`)}>
+            <Field label={`Contact number${i >= CONTACTS_REQUIRED ? ' (optional)' : ''}`} error={err(`m${i}phone`)}>
               <input className="field" type="tel" inputMode="tel" placeholder="98XXXXXXXX" value={m.phone} aria-invalid={!!err(`m${i}phone`)} onChange={(x) => setMember(i, { phone: x.target.value })} autoComplete={i === 0 ? 'tel' : 'off'} />
             </Field>
           </div>
         </fieldset>
       ))}
-      <p className="text-[13px] text-muted">Every student needs their own email and phone number, and they can’t already be in another team.</p>
+      <p className="text-[13px] text-muted">
+        Students 1 to {Math.min(CONTACTS_REQUIRED, size)} need their own email and mobile number{size > CONTACTS_REQUIRED ? '; for the others they are optional' : ''}. A number or email can’t be used twice or be in another team.
+      </p>
     </div>
   );
 
@@ -445,7 +497,7 @@ export default function Register({ gl }: { gl: boolean }) {
               </a>
             </div>
           ) : (
-            <div className="glass rounded-[calc(28px*var(--rk))] bg-bg/55 p-4 sm:p-6 md:p-8">
+            <div ref={card} className="glass rounded-[calc(28px*var(--rk))] bg-bg/55 p-4 sm:p-6 md:p-8">
               {!done && (
                 <div className="mb-5 border-b border-line pb-5">
                   <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-accent">{e.title}</p>
@@ -561,13 +613,6 @@ export default function Register({ gl }: { gl: boolean }) {
                               ))}
                             </select>
                           </Field>
-                          <Field label="Need help finding more team members?" error={err('needs_members')}>
-                            <select className="field" value={d.needs_members} aria-invalid={!!err('needs_members')} onChange={(x) => set({ needs_members: x.target.value as Draft['needs_members'] })}>
-                              <option value="">Select</option>
-                              <option value="yes">Yes</option>
-                              <option value="no">No</option>
-                            </select>
-                          </Field>
                         </div>
                       </Step>,
                       <Step key="i4" title="Confirm">
@@ -584,7 +629,7 @@ export default function Register({ gl }: { gl: boolean }) {
                   <div className="flex items-center gap-4">
                     {tried && !stepValid(step) && <span className="hidden text-[13px] text-[#ff6b6b] sm:inline">Check the fields above.</span>}
                     <button className="btn btn-primary" onClick={next} disabled={sending}>
-                      {step < 4 ? 'Continue' : sending ? 'Saving…' : 'Submit registration'} <Arrow />
+                      {step < 4 ? 'Continue' : sending ? 'Submitting…' : 'Submit registration'} <Arrow />
                     </button>
                   </div>
                 </div>

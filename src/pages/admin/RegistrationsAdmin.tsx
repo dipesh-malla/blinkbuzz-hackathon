@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Edition, Registration } from '../../lib/types';
 import { deleteRow, ErrorLine, Panel, useTable } from './kit';
 import EmailAlert from './EmailAlert';
+import LeaderConfirm from './LeaderConfirm';
 
 function toCsv(rows: Registration[], editions: Edition[]) {
   const maxM = Math.max(1, ...rows.map((r) => r.members.length));
@@ -94,6 +95,7 @@ export default function RegistrationsAdmin() {
       }
     >
       <EmailAlert settingKey="registrationEmail" kind="registration" label="Email me each new registration" />
+      <LeaderConfirm />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row">
         <select className="field h-11 sm:max-w-[220px]" value={filter} onChange={(e) => setFilter(e.target.value)}>
           <option value="all">All editions</option>

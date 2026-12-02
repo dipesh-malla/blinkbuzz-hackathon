@@ -33,6 +33,13 @@ export function scrollToId(id: string) {
   else el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
 }
 
+/** Puts an element's top just under the menu bar (quick, so it doesn't feel like a page jump). */
+export function scrollToEl(el: HTMLElement, offset = 96) {
+  const y = el.getBoundingClientRect().top + window.scrollY - offset;
+  if (lenis) lenis.scrollTo(y, { duration: 0.5 });
+  else window.scrollTo({ top: y, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+}
+
 export function stopScroll(stop: boolean) {
   if (!lenis) return;
   if (stop) lenis.stop();

@@ -1,4 +1,4 @@
-import { supabase, isDemo } from './supabase';
+import { supabase, isDemo, SUPABASE_KEY, SUPABASE_URL } from './supabase';
 import { demoEditions, demoFaqs, demoMedia, demoSponsors, demoTracks } from './demo';
 import type { Edition, Faq, FeePolicy, Media, Registration, Settings, Sponsor, SponsorRequest, Track } from './types';
 
@@ -100,12 +100,29 @@ export async function submitRegistration(r: Registration): Promise<void> {
     return;
   }
   const row = { ...r, id: r.id ?? newId() };
+  // A plain request with the public key: one round trip, no wait for a login session the visitor doesn't have.
+  const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
+  const insert = async (): Promise<{ error: { code?: string; message: string } | null; status: number }> => {
+    try {
+      const res = await fetch(`${SUPABASE_URL}/rest/v1/registrations`, {
+        method: 'POST',
+        headers: { ...headers, Prefer: 'return=minimal' },
+        body: JSON.stringify(row),
+        signal: AbortSignal.timeout?.(15000),
+      });
+      if (res.ok) return { error: null, status: res.status };
+      const body = await res.json().catch(() => ({ message: res.statusText }));
+      return { error: { code: body.code, message: body.message ?? 'Error' }, status: res.status };
+    } catch {
+      return { error: { message: 'network' }, status: 0 };
+    }
+  };
   let last = 'Something went wrong. Please try again.';
   for (let attempt = 1; attempt <= 4; attempt++) {
-    const { error, status } = await supabase.from('registrations').insert(row);
+    const { error, status } = await insert();
     if (!error || error.code === '23505') {
-      // saved (23505 = saved by an earlier attempt). Emailing the team is a bonus: never fail the form over it.
-      supabase.functions.invoke('notify', { body: { kind: 'registration', id: row.id } }).catch(() => {});
+      // saved (23505 = saved by an earlier attempt). Emailing the team is a bonus, sent in the background.
+      fetch(`${SUPABASE_URL}/functions/v1/notify`, { method: 'POST', headers, body: JSON.stringify({ kind: 'registration', id: row.id }), keepalive: true }).catch(() => {});
       return;
     }
     // retry only what a retry can fix: no connection, timeouts, server hiccups
