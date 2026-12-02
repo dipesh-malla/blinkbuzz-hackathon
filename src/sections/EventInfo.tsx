@@ -249,21 +249,19 @@ function Hl({ text, n = 1 }: { text: string; n?: number }) {
   );
 }
 
-/** Who can join: headline + lead + buttons, students photo, eligibility card on the right. */
-export function WhoCanJoin() {
+/** Who can join: one wide photo band (students in the middle, plain green left and right), headline on the left, eligibility card on the right, curved edge into the next section. */
+export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   const { current: e } = useSite();
   const d = useDetails();
   const items = list(d.eligibility, 'text').map((x) => x.text);
   if (!e || !items.length) return null;
   const title = has(d.whoTitle) ? d.whoTitle! : 'Your background doesn’t define your potential.';
   const lead = has(d.whoLead) ? d.whoLead! : e.audience;
+  const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-band.webp'}`;
   return (
-    <section id="who" className="wj">
-      <span className="wj-swoosh" aria-hidden />
-      <div className="wj-photo" aria-hidden>
-        <img src={/^https?:/.test(d.whoImage ?? '') ? d.whoImage : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-students.webp'}`} alt="" loading="lazy" />
-      </div>
-      <div className="wrap wj-grid">
+    <section id="who" className={`wj ${waveTo ? 'has-wave' : ''}`}>
+      <img className="wj-band" src={img} alt="Students working together on a laptop" loading="lazy" decoding="async" />
+      <div className="wj-in">
         <div className="wj-left">
           <p className="wj-label">Who can join ?</p>
           <h2 className="wj-title">
@@ -272,18 +270,18 @@ export function WhoCanJoin() {
           {has(lead) && <p className="wj-lead">{lead}</p>}
           <div className="wj-btns">
             <a href="#register" className="wj-cta" onClick={(x) => (x.preventDefault(), scrollToId('register'))}>
-              Join the challenge
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+              Join the Challenge
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
                 <path d="M7 17L17 7M9 7h8v8" />
               </svg>
             </a>
             <a href="#how" className="wj-more" onClick={(x) => (x.preventDefault(), scrollToId('how'))}>
               <span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden>
                   <path d="M7 4l13 8-13 8z" />
                 </svg>
               </span>
-              Learn more
+              Learn More
             </a>
           </div>
         </div>
@@ -291,13 +289,19 @@ export function WhoCanJoin() {
           {items.map((t, i) => (
             <li key={i}>
               <span className="wj-ic">
-                <Icon name={iconFor(t)} size={22} />
+                <Icon name={iconFor(t)} size={24} />
               </span>
               <span>{t}</span>
             </li>
           ))}
         </ul>
       </div>
+      {waveTo && (
+        <svg className="wj-wave" viewBox="0 0 1536 90" preserveAspectRatio="none" aria-hidden>
+          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6 V90 H0Z" fill={waveTo} />
+          <path d="M0 34 C 260 70, 520 8, 820 26 S 1300 40, 1536 6" fill="none" stroke="rgba(255,133,27,.45)" strokeWidth="1.5" />
+        </svg>
+      )}
     </section>
   );
 }
@@ -887,8 +891,8 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'facts', label: 'Facts strip', hint: 'date, place, fee… under the banner' },
   { id: 'about', label: 'About & why it matters' },
   { id: 'challenges', label: 'Challenge / skills cards' },
-  { id: 'who', label: 'Who can join' },
   { id: 'tracks', label: 'Tracks (AI, FinTech…)', hint: 'the cards; the 3D brain in the banner always shows them' },
+  { id: 'who', label: 'Who can join' },
   { id: 'how', label: 'How it works' },
   { id: 'dates', label: 'Key dates' },
   { id: 'schedule', label: 'Event-day schedule' },
@@ -915,8 +919,8 @@ export const TONES = [
 export const FIXED_TONE = new Set(['facts', 'who', 'how', 'dates', 'prizes', 'orbit', 'register']);
 /** Forest & Citrus flow: dark hero → ivory → sage → photo band → ivory steps → dark dates → … → dark registration and footer */
 export const DEFAULT_TONES: Record<string, string> = {
-  about: 'ivory', challenges: 'sage', tracks: 'forest', schedule: 'ivory', judging: 'sage',
-  safety: 'ivory', cta: 'orange', showcase: 'forest', sponsors: 'sage', partner: 'forest', faq: 'ivory', contact: 'dark',
+  about: 'ivory', challenges: 'forest', tracks: 'dark', schedule: 'ivory', judging: 'forest',
+  safety: 'ivory', cta: 'orange', showcase: 'dark', sponsors: 'forest', partner: 'dark', faq: 'ivory', contact: 'dark',
 };
 /** old saved names → current ones */
 const TONE_ALIAS: Record<string, string> = { cream: 'ivory', black: 'forest' };
