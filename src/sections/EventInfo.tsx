@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Section } from '../components/ui';
 import TrackViz from '../components/TrackViz';
 import { useSite } from '../lib/store';
@@ -47,6 +47,9 @@ const P: Record<string, ReactNode> = {
   check: <path d="M5 12l4 4 10-10" />,
   spark: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6" />,
   handshake: <path d="M2 11l4-4 4 2 3-2 4 1 5 3M2 11l5 5 2-1 2 2 2-1 2 2 4-4M10 9l3 3" />,
+  rocket: <path d="M5 19c1-4 3-6 6-7M14 4c3 0 6 3 6 6-3 0-4 2-6 4l-4-4c2-2 4-3 4-6zM14.5 9.5h.01M6 14l4 4-4 1z" />,
+  gear: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 15.1a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 4.2V4a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9h.1a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" />,
+  screen: <path d="M3 4h18v12H3zM8 20h8M12 16v4M7 12l3-3 3 2 4-4" />,
   mic: <path d="M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M8 21h8" />,
 };
 export function Icon({ name, size = 20, className = '' }: { name: string; size?: number; className?: string }) {
@@ -354,160 +357,289 @@ export function Schedule() {
   );
 }
 
-/** Donut of the judging weights. */
-function Donut({ rows }: { rows: { name: string; w: number }[] }) {
-  const total = rows.reduce((s, r) => s + r.w, 0) || 1;
-  const r = 70;
-  const c = 2 * Math.PI * r;
-  let at = 0;
-  const tones = ['var(--accent)', 'var(--accent2)', 'color-mix(in oklab, var(--accent) 55%, var(--ink))', 'color-mix(in oklab, var(--accent2) 55%, var(--ink))', 'color-mix(in oklab, var(--accent) 50%, var(--accent2))', 'var(--muted)'];
-  return (
-    <svg viewBox="0 0 180 180" className="mx-auto h-56 w-56 -rotate-90" aria-hidden>
-      {rows.map((x, i) => {
-        const len = (x.w / total) * c;
-        const el = <circle key={i} cx="90" cy="90" r={r} fill="none" stroke={tones[i % tones.length]} strokeWidth="22" strokeDasharray={`${Math.max(len - 3, 0)} ${c}`} strokeDashoffset={-at} />;
-        at += len;
-        return el;
-      })}
-    </svg>
-  );
+/** True once the element has scrolled into view (for one-time entrance animations). */
+function useInView<T extends Element>() {
+  const ref = useRef<T>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || seen) return;
+    if (typeof IntersectionObserver === 'undefined') return setSeen(true);
+    const io = new IntersectionObserver(([en]) => en.isIntersecting && (setSeen(true), io.disconnect()), { threshold: 0.25 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [seen]);
+  return [ref, seen] as const;
 }
 
+const JUDGE_TONES = ['#ff8a00', '#eea12e', '#e8650a', '#2e9c6c', '#4f8f7a', '#c2410c'];
+const judgeIcon = (name: string) => {
+  const t = name.toLowerCase();
+  if (/problem|understand|research/.test(t)) return 'idea';
+  if (/innovat|creativ|original/.test(t)) return 'rocket';
+  if (/impact|useful|value/.test(t)) return 'star';
+  if (/technical|execution|build|code/.test(t)) return 'gear';
+  if (/present|pitch|validat|demo/.test(t)) return 'screen';
+  return 'check';
+};
+
+/** Judging: headline + panel note · a ring of the weights that fills in on scroll · criteria with icons and bars. */
 export function Judging() {
   const d = useDetails();
   const rows = list(d.judging, 'name').map((r) => ({ name: r.name, w: parseFloat(r.weight) || 0, weight: r.weight }));
+  const [ref, seen] = useInView<HTMLDivElement>();
   if (!rows.length) return null;
+  const total = rows.reduce((a, r) => a + r.w, 0) || 1;
   const max = Math.max(...rows.map((x) => x.w), 1);
-  const tones = ['var(--accent)', 'var(--accent2)', 'color-mix(in oklab, var(--accent) 55%, var(--ink))', 'color-mix(in oklab, var(--accent2) 55%, var(--ink))', 'color-mix(in oklab, var(--accent) 50%, var(--accent2))', 'var(--muted)'];
+  const R = 70;
+  const C = 2 * Math.PI * R;
+  const gap = rows.length > 1 ? C * 0.02 : 0;
+  let at = 0;
   return (
-    <Section id="judging" tag="Judging">
-      <Head
-        title="How teams"
-        muted="are scored."
-        lead={
-          has(d.judgingNote) ? (
-            <span className="flex items-start gap-3">
-              <Icon name="shield" className="mt-1 shrink-0 text-accent" />
-              {d.judgingNote}
-            </span>
-          ) : undefined
-        }
-      />
-      <div className="glass head-gap grid grid-cols-1 items-center gap-8 rounded-[calc(26px*var(--rk))] p-6 md:p-9 lg:grid-cols-12">
-        <div data-reveal className="relative lg:col-span-4">
-          <Donut rows={rows} />
-          <div className="absolute inset-0 grid place-items-center text-center">
-            <div>
-              <p className="text-[34px] font-semibold tracking-[-0.03em]">{rows.length}</p>
-              <p className="font-mono text-[11px] uppercase tracking-[0.08em] text-muted">criteria</p>
-            </div>
-          </div>
-        </div>
-        <ul className="space-y-5 lg:col-span-8">
-          {rows.map((r, i) => (
-            <li key={i} data-reveal={i % 3}>
-              <div className="flex items-baseline justify-between gap-4">
-                <span className="flex items-center gap-3 text-[16.5px]">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: tones[i % tones.length] }} aria-hidden />
-                  {r.name}
-                </span>
-                <span className="font-mono text-[18px] text-ink">{r.weight}%</span>
-              </div>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-line/60">
-                <div className="h-full rounded-full" style={{ width: `${(r.w / max) * 100}%`, background: tones[i % tones.length] }} />
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </Section>
-  );
-}
-
-/** 1st/2nd/3rd as a podium (2nd · 1st · 3rd), any other prizes as smaller cards after it. */
-function Podium({ ranked }: { ranked: { place: string; reward: string; note?: string }[] }) {
-  const top = ranked.slice(0, 3);
-  const rest = ranked.slice(3);
-  const order = top.length === 3 ? [1, 0, 2] : top.map((_, i) => i);
-  const height = ['md:min-h-[300px]', 'md:min-h-[250px]', 'md:min-h-[220px]'];
-  return (
-    <>
-      <div className={`head-gap grid grid-cols-1 items-end gap-3 ${top.length === 1 ? 'md:grid-cols-1' : top.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
-        {order.map((k) => {
-          const p = top[k];
-          return (
-            <div
-              key={k}
-              data-reveal={k}
-              className={`glass relative flex flex-col justify-end overflow-hidden rounded-[calc(24px*var(--rk))] p-7 ${height[k]} ${k === 0 ? 'ring-1 ring-accent/70 max-md:order-first' : ''}`}
-            >
-              <span className={`pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl ${k === 0 ? 'bg-accent opacity-30' : 'bg-accent2 opacity-15'}`} aria-hidden />
-              <span className={`relative grid h-14 w-14 place-items-center rounded-2xl border ${k === 0 ? 'border-accent/60 bg-accent/15 text-accent' : 'border-line bg-bg/60 text-ink/80'}`}>
-                <Icon name={k === 0 ? 'trophy' : 'medal'} size={26} />
-              </span>
-              <p className="relative mt-6 font-mono text-[12px] uppercase tracking-[0.1em] text-muted">{p.place}</p>
-              <p className={`relative mt-1 font-semibold tracking-[-0.03em] ${k === 0 ? 'grad-text text-[clamp(36px,3.6vw,52px)]' : 'text-[clamp(28px,2.6vw,38px)]'}`}>{p.reward}</p>
-              {p.note?.trim() && <p className="relative mt-2 text-[14px] text-muted">{p.note}</p>}
-            </div>
-          );
-        })}
-      </div>
-      {rest.length > 0 && (
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {rest.map((p, i) => (
-            <div key={i} data-reveal={i % 4} className="glass rounded-[calc(22px*var(--rk))] p-5">
-              <Icon name="star" className="text-accent" />
-              <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{p.place}</p>
-              <p className="mt-1 text-[22px] font-medium tracking-[-0.02em]">{p.reward}</p>
-              {p.note?.trim() && <p className="mt-1 text-[13.5px] text-muted">{p.note}</p>}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
-export function Prizes() {
-  const { current: e } = useSite();
-  const d = useDetails();
-  const items = list(d.prizeItems, 'text').map((x) => x.text);
-  const ranked = (e?.prizes ?? []).filter((p) => has(p.place) && has(p.reward));
-  const pool = d.prizePool?.trim();
-  if (!items.length && !ranked.length && !pool) return null;
-  return (
-    <Section id="prizes" tag="Prizes">
-      <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
-          <h2 data-reveal className="h-section">
-            What teams <span className="text-muted">take home.</span>
+    <section id="judging" className="jd">
+      <span className="jd-dots" style={{ left: '30%', top: '62%' }} aria-hidden />
+      <span className="jd-dots" style={{ right: '3%', top: '10%' }} aria-hidden />
+      <div ref={ref} className={`wrap jd-grid ${seen ? 'is-in' : ''}`}>
+        <div>
+          <p className="jd-label">Judging</p>
+          <h2 className="jd-title">
+            How teams
+            <br />
+            are <span className="jd-hl">scored.</span>
           </h2>
-          {d.prizeNote && (
-            <p data-reveal className="lead mt-5 max-w-[52ch]">
-              {d.prizeNote}
+          <svg className="jd-swoosh" viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden>
+            <path d="M4 12 C 80 2, 200 2, 296 9" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
+          </svg>
+          {has(d.judgingNote) && (
+            <p className="jd-note">
+              <Icon name="shield" />
+              {d.judgingNote}
             </p>
           )}
         </div>
-        {pool && (
-          <div data-reveal className="glass relative overflow-hidden rounded-[calc(24px*var(--rk))] p-6 lg:col-span-5">
-            <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-accent opacity-25 blur-3xl" aria-hidden />
-            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
-              <Icon name="cash" size={16} className="text-accent" />
-              Total prize pool
-            </p>
-            <p className="grad-text mt-2 text-[clamp(40px,4.4vw,64px)] font-semibold leading-none tracking-[-0.04em]">{pool}</p>
+
+        <div className="jd-ring" role="img" aria-label={rows.map((r) => `${r.name} ${r.weight}%`).join(', ')}>
+          <svg viewBox="0 0 180 180">
+            <circle cx="90" cy="90" r={R} fill="none" className="jd-track" strokeWidth="26" />
+            {rows.map((r, i) => {
+              const len = Math.max((r.w / total) * C - gap, 0);
+              const el = (
+                <circle
+                  key={i}
+                  cx="90"
+                  cy="90"
+                  r={R}
+                  fill="none"
+                  stroke={JUDGE_TONES[i % JUDGE_TONES.length]}
+                  strokeWidth="26"
+                  strokeDasharray={`${seen ? len : 0} ${C}`}
+                  strokeDashoffset={-at}
+                  style={{ transitionDelay: `${0.15 + i * 0.12}s` }}
+                />
+              );
+              at += (r.w / total) * C;
+              return el;
+            })}
+          </svg>
+          <div className="jd-center">
+            <b>{rows.length}</b>
+            <span>criteria</span>
           </div>
-        )}
-      </div>
-      {ranked.length > 0 && <Podium ranked={ranked} />}
-      {items.length > 0 && (
-        <ul className={`${ranked.length ? 'mt-3' : 'head-gap'} grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols(items.length)}`}>
-          {items.map((t, i) => (
-            <IconCard key={i} i={i} icon={iconFor(t, 'star')} text={t} />
-          ))}
+        </div>
+
+        <ul className="jd-list">
+          {rows.map((r, i) => {
+            const c = JUDGE_TONES[i % JUDGE_TONES.length];
+            return (
+              <li key={i} className="jd-row" style={{ transitionDelay: `${0.1 + i * 0.08}s` }}>
+                <span className="jd-ic" style={{ color: c, background: `color-mix(in oklab, ${c} 14%, transparent)` }}>
+                  <Icon name={judgeIcon(r.name)} size={22} />
+                </span>
+                <div className="jd-mid">
+                  <p className="jd-name">{r.name}</p>
+                  <div className="jd-bar">
+                    <i style={{ width: seen ? `${(r.w / max) * 100}%` : '0%', background: c, transitionDelay: `${0.3 + i * 0.1}s` }} />
+                  </div>
+                </div>
+                <span className="jd-pc" style={{ color: c }}>
+                  {r.weight}%
+                </span>
+              </li>
+            );
+          })}
         </ul>
-      )}
-    </Section>
+      </div>
+    </section>
+  );
+}
+
+/* ── prize artwork (drawn, no photos) ── */
+function PrizeArt({ kind }: { kind: string }) {
+  switch (kind) {
+    case 'cash':
+      return (
+        <svg viewBox="0 0 120 110" aria-hidden>
+          <path d="M44 14l6 10 8-14 8 14 6-10 4 18H40z" fill="#ffc266" stroke="#b8741a" strokeWidth="1.5" strokeLinejoin="round" />
+          <g transform="translate(14 40)"><rect y="30" width="92" height="22" rx="3" fill="#cfe9c9" stroke="#6aa86e" /><rect y="30" width="92" height="5" fill="#9fd19a" /></g>
+          <g transform="translate(10 32) rotate(-6 46 30)"><rect y="22" width="92" height="22" rx="3" fill="#dff2d8" stroke="#6aa86e" /><rect x="38" y="22" width="16" height="22" fill="#f6f1e7" stroke="#c9b58a" /><circle cx="20" cy="33" r="6" fill="none" stroke="#6aa86e" strokeWidth="2" /><circle cx="74" cy="33" r="6" fill="none" stroke="#6aa86e" strokeWidth="2" /></g>
+          <g transform="translate(16 26) rotate(4 46 20)"><rect y="12" width="92" height="22" rx="3" fill="#e9f7e2" stroke="#6aa86e" /><rect x="38" y="12" width="16" height="22" fill="#f6f1e7" stroke="#c9b58a" /><text x="17" y="28" fontWeight="700" fontSize="11" fill="#4a8a52">Rs</text></g>
+        </svg>
+      );
+    case 'trophy':
+    case 'medal':
+      return (
+        <svg viewBox="0 0 120 120" aria-hidden>
+          <defs><linearGradient id="pz-gold" x1="0" x2="1"><stop offset="0" stopColor="#fff0b8" /><stop offset=".45" stopColor="#ffc83d" /><stop offset="1" stopColor="#c47a0c" /></linearGradient></defs>
+          <path d="M22 50c-6-10-4-24 4-30M98 50c6-10 4-24-4-30" stroke="#fff2c8" strokeWidth="3" fill="none" strokeLinecap="round" />
+          <g fill="#fff2c8"><ellipse cx="20" cy="36" rx="4" ry="7" transform="rotate(-30 20 36)" /><ellipse cx="18" cy="48" rx="4" ry="7" transform="rotate(-60 18 48)" /><ellipse cx="100" cy="36" rx="4" ry="7" transform="rotate(30 100 36)" /><ellipse cx="102" cy="48" rx="4" ry="7" transform="rotate(60 102 48)" /></g>
+          <path d="M38 16h44v22c0 14-10 24-22 24S38 52 38 38z" fill="url(#pz-gold)" />
+          <path d="M38 22H28c0 12 6 18 12 18M82 22h10c0 12-6 18-12 18" stroke="#e0a21e" strokeWidth="5" fill="none" />
+          <rect x="54" y="62" width="12" height="14" fill="#d9951a" /><rect x="42" y="76" width="36" height="10" rx="2" fill="url(#pz-gold)" />
+          <rect x="36" y="86" width="48" height="16" rx="3" fill="#5a2a08" /><rect x="50" y="90" width="20" height="7" rx="1" fill="#ffc83d" />
+          <path d="M50 22c-2 8 0 18 6 24" stroke="#fffbe6" strokeWidth="3" opacity=".7" fill="none" strokeLinecap="round" />
+        </svg>
+      );
+    case 'idea':
+      return (
+        <svg viewBox="0 0 120 120" aria-hidden>
+          <defs><radialGradient id="pz-glow"><stop offset="0" stopColor="#fff3c4" /><stop offset=".5" stopColor="#ffb13d" /><stop offset="1" stopColor="#ff8a00" stopOpacity="0" /></radialGradient></defs>
+          <circle cx="60" cy="46" r="46" fill="url(#pz-glow)" opacity=".85" />
+          <g stroke="#ffd28a" strokeWidth="3" strokeLinecap="round"><path d="M60 4v8M24 18l6 6M96 18l-6 6M14 46h8M98 46h8" /></g>
+          <path d="M60 20a24 24 0 0 0-14 43c3 2 4 5 4 9h20c0-4 1-7 4-9a24 24 0 0 0-14-43z" fill="#ffe9a8" stroke="#ffb13d" strokeWidth="2" />
+          <path d="M54 72V56l6 6 6-6v16" stroke="#e8650a" strokeWidth="2.2" fill="none" />
+          <rect x="50" y="72" width="20" height="6" rx="2" fill="#bfc6d6" /><rect x="51" y="79" width="18" height="6" rx="2" fill="#9aa3b8" /><rect x="54" y="86" width="12" height="5" rx="2" fill="#7c859c" />
+          <g fill="#ffc266"><ellipse cx="34" cy="94" rx="3.5" ry="7" transform="rotate(-40 34 94)" /><ellipse cx="28" cy="84" rx="3.5" ry="7" transform="rotate(-20 28 84)" /><ellipse cx="86" cy="94" rx="3.5" ry="7" transform="rotate(40 86 94)" /><ellipse cx="92" cy="84" rx="3.5" ry="7" transform="rotate(20 92 84)" /></g>
+        </svg>
+      );
+    case 'cert':
+      return (
+        <svg viewBox="0 0 120 120" aria-hidden>
+          <g transform="rotate(-8 60 60)">
+            <rect x="18" y="20" width="84" height="66" rx="3" fill="#fffaf0" stroke="#c9a96b" strokeWidth="2" />
+            <rect x="24" y="26" width="72" height="54" rx="2" fill="none" stroke="#e3cf9f" strokeWidth="1.2" />
+            <rect x="38" y="33" width="44" height="5" rx="2" fill="#2e7c58" />
+            <rect x="32" y="44" width="56" height="3" rx="1.5" fill="#c9b58a" /><rect x="32" y="51" width="48" height="3" rx="1.5" fill="#c9b58a" /><rect x="32" y="58" width="52" height="3" rx="1.5" fill="#c9b58a" />
+            <path d="M32 72c6-4 10 2 16-2" stroke="#4a5a50" strokeWidth="1.5" fill="none" />
+          </g>
+          <path d="M80 78l-6 26 9-6 6 8 3-24z" fill="#e8650a" /><path d="M94 78l2 25 6-8 9 5-7-24z" fill="#c2410c" />
+          <circle cx="88" cy="76" r="14" fill="#ff8a00" stroke="#ffd28a" strokeWidth="3" /><circle cx="88" cy="76" r="7" fill="none" stroke="#fff0d6" strokeWidth="1.5" />
+        </svg>
+      );
+    case 'cap':
+      return (
+        <svg viewBox="0 0 120 120" aria-hidden>
+          <rect x="22" y="86" width="76" height="12" rx="2" fill="#ff8a00" /><rect x="22" y="86" width="76" height="3" fill="#ffc266" />
+          <rect x="26" y="74" width="70" height="12" rx="2" fill="#f6f1e7" /><rect x="26" y="74" width="5" height="12" fill="#2e7c58" />
+          <rect x="20" y="62" width="74" height="12" rx="2" fill="#e8650a" /><rect x="20" y="62" width="74" height="3" fill="#ffb13d" />
+          <path d="M60 20L14 38l46 18 46-18z" fill="#1a1f24" stroke="#3a4450" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M36 47v10c8 6 40 6 48 0V47l-24 9z" fill="#111519" />
+          <path d="M100 40v16" stroke="#ffc266" strokeWidth="2.5" /><path d="M96 56h8l-2 10h-4z" fill="#ffc266" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 120 120" aria-hidden>
+          <circle cx="60" cy="60" r="40" fill="rgba(255,255,255,.12)" />
+          <path d="M60 22l10 21 23 3-17 16 4 23-20-11-20 11 4-23-17-16 23-3z" fill="#ffc266" stroke="#fff2c8" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      );
+  }
+}
+const prizeKind = (t: string) => {
+  const s = t.toLowerCase();
+  if (/cash|money|npr|rs\b/.test(s)) return 'cash';
+  if (/troph|medal|first|second|third|winner|runner/.test(s)) return 'trophy';
+  if (/innovat|special|presentation|award/.test(s)) return 'idea';
+  if (/certific/.test(s)) return 'cert';
+  if (/scholar|learning|course/.test(s)) return 'cap';
+  return 'star';
+};
+const TILE_BG: Record<string, string> = {
+  cash: 'linear-gradient(160deg,#2e7c58 0%,#164431 55%,#0d2a1e 100%)',
+  trophy: 'linear-gradient(160deg,#ffb84d 0%,#e8650a 55%,#7a2e06 100%)',
+  idea: 'linear-gradient(160deg,#3a2a7a 0%,#1f1a4a 55%,#0f0d26 100%)',
+  cert: 'linear-gradient(160deg,#f4e8cf 0%,#d9c49b 55%,#8c6f3d 100%)',
+  cap: 'linear-gradient(160deg,#1f6d7a 0%,#134552 55%,#0a242c 100%)',
+  star: 'linear-gradient(160deg,#2b3a33 0%,#16241d 55%,#0b1510 100%)',
+};
+const CAP_ICON: Record<string, string> = { cash: 'cash', trophy: 'trophy', medal: 'medal', idea: 'star', cert: 'cert', cap: 'cap', star: 'star' };
+const TILTS = ['-7deg', '4deg', '-3deg', '6deg', '-5deg', '3deg', '-4deg', '5deg'];
+
+/** Prizes: Deckshift-style stack. Hover (or tap / focus) a card: it straightens and comes forward, the others spring apart. */
+export function Prizes() {
+  const { current: e } = useSite();
+  const d = useDetails();
+  const [focus, setFocus] = useState<number | null>(null);
+  const items = list(d.prizeItems, 'text').map((x) => x.text);
+  const ranked = (e?.prizes ?? []).filter((p) => has(p.place) && has(p.reward));
+  const pool = d.prizePool?.trim();
+  const cards = [
+    ...ranked.map((p) => ({ title: p.place, big: p.reward, note: p.note, kind: 'trophy' })),
+    ...items.map((t) => ({ title: t, big: '', note: '', kind: prizeKind(t) })),
+  ];
+  if (!cards.length && !pool) return null;
+  const n = cards.length;
+  return (
+    <section id="prizes" className="pz">
+      <svg className="pz-spark" style={{ left: '44%', top: '14%' }} viewBox="0 0 24 24" aria-hidden><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5z" /></svg>
+      <svg className="pz-spark pz-spark--sm" style={{ right: '6%', top: '10%' }} viewBox="0 0 24 24" aria-hidden><path d="M12 0l2.5 9.5L24 12l-9.5 2.5L12 24l-2.5-9.5L0 12l9.5-2.5z" /></svg>
+      <div className="wrap pz-grid">
+        <div>
+          <p className="pz-label">Prizes</p>
+          <h2 className="pz-title">
+            What teams
+            <br />
+            <span className="pz-hl">take home.</span>
+          </h2>
+          <svg className="pz-swoosh" viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden>
+            <path d="M4 12 C 80 2, 200 2, 296 9" stroke="currentColor" strokeWidth="5" fill="none" strokeLinecap="round" />
+          </svg>
+          {pool && (
+            <p className="pz-pool">
+              <span>Total prize pool</span>
+              <b>{pool}</b>
+            </p>
+          )}
+          {has(d.prizeNote) && <p className="pz-note">{d.prizeNote}</p>}
+        </div>
+        <div className={`pz-deck ${focus !== null ? 'has-focus' : ''}`} style={{ ['--n' as string]: n }} onMouseLeave={() => setFocus(null)}>
+          {cards.map((c, i) => {
+            const dist = focus === null ? 0 : i - focus;
+            const push = focus === null || dist === 0 ? 0 : (Math.sign(dist) * 64) / Math.sqrt(Math.abs(dist));
+            return (
+              <article
+                key={i}
+                tabIndex={0}
+                className={`pz-tile ${focus === i ? 'is-focus' : ''}`}
+                style={{
+                  ['--i' as string]: i,
+                  ['--rot' as string]: focus === i ? '0deg' : TILTS[i % TILTS.length],
+                  ['--dx' as string]: `${push}px`,
+                  zIndex: focus === i ? 50 : focus === null ? i + 1 : 20 - Math.abs(dist),
+                  background: TILE_BG[c.kind] ?? TILE_BG.star,
+                }}
+                onMouseEnter={() => setFocus(i)}
+                onFocus={() => setFocus(i)}
+                onClick={() => setFocus(i)}
+              >
+                <span className={`pz-num ${c.kind === 'cert' ? 'is-dark' : ''}`}>{String(i + 1).padStart(2, '0')}</span>
+                <div className="pz-art">
+                  <PrizeArt kind={c.kind} />
+                </div>
+                <div className="pz-cap">
+                  {c.big && <b className="pz-amt">{c.big}</b>}
+                  <span className="pz-cap-t">
+                    <Icon name={CAP_ICON[c.kind] ?? 'star'} size={17} />
+                    {c.title}
+                  </span>
+                  {c.note && <small>{c.note}</small>}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -725,6 +857,23 @@ export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'faq', label: 'FAQ' },
   { id: 'contact', label: 'Contact' },
 ];
+export const TONES = [
+  { id: 'dark', label: 'Deep green' },
+  { id: 'black', label: 'Near-black' },
+  { id: 'cream', label: 'Cream' },
+  { id: 'orange', label: 'Orange' },
+];
+/** sections with their own fixed look (3D views or a designed background) */
+export const FIXED_TONE = new Set(['facts', 'dates', 'prizes', 'orbit', 'register']);
+export const DEFAULT_TONES: Record<string, string> = {
+  about: 'dark', challenges: 'cream', who: 'dark', tracks: 'black', how: 'dark', schedule: 'dark', judging: 'cream',
+  safety: 'cream', cta: 'orange', showcase: 'dark', sponsors: 'cream', partner: 'black', faq: 'cream', contact: 'dark',
+};
+export function useTone() {
+  const { current } = useSite();
+  const t = current?.details?.tones ?? {};
+  return (id: string) => (FIXED_TONE.has(id) ? 'dark' : t[id] || DEFAULT_TONES[id] || 'dark');
+}
 export function useShown() {
   const { current } = useSite();
   const hidden = current?.details?.hidden ?? [];

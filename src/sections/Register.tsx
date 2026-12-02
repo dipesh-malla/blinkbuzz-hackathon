@@ -52,6 +52,7 @@ type Draft = {
   guardian_phone: string;
   heard_from: string;
   same_school: '' | 'yes' | 'no';
+  solo: boolean;
   confirms: boolean[];
 };
 
@@ -119,6 +120,7 @@ export default function Register({ gl }: { gl: boolean }) {
       guardian_phone: '',
       heard_from: '',
       same_school: '',
+      solo: false,
       confirms: [false, false, false],
     };
     try {
@@ -130,7 +132,9 @@ export default function Register({ gl }: { gl: boolean }) {
   });
   const school = d.team_type === 'school';
   const size = Math.min(Math.max(d.size, minM), maxM);
-  const members = d.members.slice(0, size);
+  // a solo applicant (independent form, "I'm applying alone") enters only their own details
+  const solo = !school && d.solo;
+  const members = d.members.slice(0, solo ? 1 : size);
 
   // keep enough member slots if an admin changes the team size limits
   useEffect(() => {
@@ -164,8 +168,10 @@ export default function Register({ gl }: { gl: boolean }) {
       if (!isMobile(String(d[k]))) er[k] = 'A 10-digit Nepal mobile number (98…, 97… or 96…).';
     };
 
-    need('team_name', 'Give your team a name.');
-    if (!er.team_name && nameTaken) er.team_name = 'This team name is already taken. Please choose another.';
+    if (!solo) {
+      need('team_name', 'Give your team a name.');
+      if (!er.team_name && nameTaken) er.team_name = 'This team name is already taken. Please choose another.';
+    }
 
     if (school) {
       need('school', 'The school or college name.');
@@ -179,8 +185,10 @@ export default function Register({ gl }: { gl: boolean }) {
       need('guardian_name', 'A parent or guardian’s name.');
       mob('guardian_phone');
       if (!d.heard_from) er.heard_from = 'Pick one.';
-      if (!d.same_school) er.same_school = 'Pick one.';
-      else if (d.same_school === 'yes') need('school', 'The school or college name.');
+      if (!solo) {
+        if (!d.same_school) er.same_school = 'Pick one.';
+        else if (d.same_school === 'yes') need('school', 'The school or college name.');
+      }
     }
 
     const seenEmail = new Map<string, number>();
@@ -188,7 +196,7 @@ export default function Register({ gl }: { gl: boolean }) {
     members.forEach((m, i) => {
       if (m.name.trim().length < 2) er[`m${i}name`] = 'Full name, please.';
       if (!m.grade.trim()) er[`m${i}grade`] = levels.length ? 'Pick one.' : 'Add the grade or class.';
-      if (!school && d.same_school === 'no' && m.school.trim().length < 2) er[`m${i}school`] = 'Their school or college.';
+      if (!school && (solo || d.same_school === 'no') && m.school.trim().length < 2) er[`m${i}school`] = solo ? 'Your school or college.' : 'Their school or college.';
       // the first students must give an email and mobile; the rest may leave them blank
       const must = i < CONTACTS_REQUIRED;
       if (!m.email.trim() && !must) {
@@ -213,7 +221,7 @@ export default function Register({ gl }: { gl: boolean }) {
       if (!c) er[`confirm${i}`] = 'Please tick to continue.';
     });
     return { ...er, ...serverErr };
-  }, [d, school, members, levels.length, nameTaken, serverErr]);
+  }, [d, school, solo, members, levels.length, nameTaken, serverErr]);
 
   // which fields belong to which step
   const stepKeys: Record<number, (k: string) => boolean> = school
@@ -261,9 +269,9 @@ export default function Register({ gl }: { gl: boolean }) {
       await submitRegistration({
         id: regId.current,
         edition_id: e.id,
-        team_type: d.team_type,
-        team_name: t(d.team_name),
-        school: school || d.same_school === 'yes' ? t(d.school) : null,
+        team_type: solo ? 'solo' : d.team_type,
+        team_name: solo ? `Solo · ${t(members[0].name)} · ${regId.current.slice(0, 4)}` : t(d.team_name),
+        school: solo ? t(members[0].school) : school || d.same_school === 'yes' ? t(d.school) : null,
         district: null,
         school_address: school ? t(d.school_address) : null,
         school_email: school ? t(d.school_email) : null,
@@ -271,11 +279,11 @@ export default function Register({ gl }: { gl: boolean }) {
         coordinator_name: school ? t(d.coordinator_name) : null,
         coordinator_email: school ? t(d.coordinator_email) : null,
         coordinator_phone: school ? t(d.coordinator_phone) : null,
-        members: members.map((m) => ({ name: t(m.name), email: t(m.email), phone: t(m.phone), grade: t(m.grade), ...(school ? {} : { school: d.same_school === 'yes' ? t(d.school) : t(m.school) }) })),
+        members: members.map((m) => ({ name: t(m.name), email: t(m.email), phone: t(m.phone), grade: t(m.grade), ...(school ? {} : { school: !solo && d.same_school === 'yes' ? t(d.school) : t(m.school) }) })),
         guardian_name: school ? null : t(d.guardian_name),
         guardian_phone: school ? null : t(d.guardian_phone),
         heard_from: school ? null : d.heard_from,
-        needs_members: null,
+        needs_members: solo ? true : null,
         confirmations: CONFIRM[d.team_type],
         consent: true,
       });
@@ -305,7 +313,7 @@ export default function Register({ gl }: { gl: boolean }) {
 
   const studentFields = (
     <div className="space-y-5 pt-6">
-      {!school && (
+      {!school && !solo && (
         <div className="rounded-2xl border border-line p-4 sm:p-5">
           <p className="text-[15px] font-medium">Are all students from the same school or college?</p>
           <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Same school">
@@ -335,8 +343,14 @@ export default function Register({ gl }: { gl: boolean }) {
       {members.map((m, i) => (
         <fieldset key={i} className="rounded-2xl border border-line p-4 sm:p-5">
           <legend className="px-2 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">
-            Student {i + 1}
-            {i === 0 ? ' · team leader' : ''}
+            {solo ? (
+              'Your details'
+            ) : (
+              <>
+                Student {i + 1}
+                {i === 0 ? ' · team leader' : ''}
+              </>
+            )}
           </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <Field label="Full name" error={err(`m${i}name`)}>
@@ -354,7 +368,7 @@ export default function Register({ gl }: { gl: boolean }) {
                 <input className="field" value={m.grade} placeholder="e.g. Grade 12" aria-invalid={!!err(`m${i}grade`)} onChange={(x) => setMember(i, { grade: x.target.value })} maxLength={60} />
               )}
             </Field>
-            {!school && d.same_school === 'no' && (
+            {!school && (solo || d.same_school === 'no') && (
               <Field label="School / college name" error={err(`m${i}school`)} wide>
                 <input className="field" value={m.school} aria-invalid={!!err(`m${i}school`)} onChange={(x) => setMember(i, { school: x.target.value })} />
               </Field>
@@ -369,7 +383,13 @@ export default function Register({ gl }: { gl: boolean }) {
         </fieldset>
       ))}
       <p className="text-[13px] text-muted">
+        {solo ? (
+          'Your email and mobile number can’t already be used in another registration.'
+        ) : (
+          <>
         Students 1 to {Math.min(CONTACTS_REQUIRED, size)} need their own email and mobile number{size > CONTACTS_REQUIRED ? '; for the others they are optional' : ''}. A number or email can’t be used twice or be in another team.
+          </>
+        )}
       </p>
     </div>
   );
@@ -408,7 +428,7 @@ export default function Register({ gl }: { gl: boolean }) {
         ))}
       </div>
       <dl className="mt-6">
-        <Fact k="Team" v={`${d.team_name} · ${size} students`} />
+        <Fact k="Team" v={solo ? 'Solo applicant: we’ll match you with a team' : `${d.team_name} · ${size} students`} />
         {school ? (
           <>
             <Fact k="School" v={d.school} />
@@ -502,12 +522,14 @@ export default function Register({ gl }: { gl: boolean }) {
                 <div className="mb-5 border-b border-line pb-5">
                   <p className="font-mono text-[12px] uppercase tracking-[0.08em] text-accent">{e.title}</p>
                   <h3 className="mt-1.5 text-[clamp(20px,2vw,24px)] font-semibold tracking-[-0.02em]" style={{ fontFamily: 'var(--font-heading)' }}>
-                    {brand} – {school ? 'School Team Registration Form' : 'Independent Student Team Registration Form'}
+                    {brand} – {school ? 'School Team Registration Form' : solo ? 'Solo Application' : 'Independent Student Team Registration Form'}
                   </h3>
                   <p className="mt-2 text-[14px] leading-relaxed text-muted">
                     {school
                       ? `Register your school's student team. A team has ${minM === maxM ? minM : `${minM} to ${maxM}`} students, and one teacher or school representative is the team coordinator.`
-                      : `Your school isn’t registering a team? Form your own. A team has ${minM === maxM ? minM : `${minM} to ${maxM}`} students, and students from different schools can team up.`}
+                      : solo
+                        ? 'No team yet? Apply on your own and we’ll match you with other solo students into a team.'
+                        : `Your school isn’t registering a team? Form your own. A team has ${minM === maxM ? minM : `${minM} to ${maxM}`} students, and students from different schools can team up.`}
                   </p>
                 </div>
               )}
@@ -589,11 +611,18 @@ export default function Register({ gl }: { gl: boolean }) {
                       <Step key="i1" title="Team">
                         <div className="grid grid-cols-1 gap-4 pt-6 sm:grid-cols-2">
                           {typeSelect}
-                          {teamFields}
-                          <p className="text-[13px] text-muted sm:col-span-2">Student 1 on the next step is the team leader, so you only enter their details once.</p>
+                          <label className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 sm:col-span-2 ${d.solo ? 'border-accent/60 bg-accent/[0.06]' : 'border-line'}`}>
+                            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[var(--accent)]" checked={d.solo} onChange={(x) => set({ solo: x.target.checked })} />
+                            <span>
+                              <span className="block text-[15px] font-medium">I’m applying alone</span>
+                              <span className="block text-[13px] text-muted">No team yet? Tick this and enter only your own details. We’ll match you with other solo students into a team.</span>
+                            </span>
+                          </label>
+                          {!d.solo && teamFields}
+                          {!d.solo && <p className="text-[13px] text-muted sm:col-span-2">Student 1 on the next step is the team leader, so you only enter their details once.</p>}
                         </div>
                       </Step>,
-                      <Step key="i2" title="Students">
+                      <Step key="i2" title={solo ? 'You' : 'Students'}>
                         {studentFields}
                       </Step>,
                       <Step key="i3" title="Guardian">

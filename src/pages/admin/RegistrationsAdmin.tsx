@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Edition, Registration } from '../../lib/types';
 import { deleteRow, ErrorLine, Panel, useTable } from './kit';
+import { supabase } from '../../lib/supabase';
 import EmailAlert from './EmailAlert';
 import LeaderConfirm from './LeaderConfirm';
 
@@ -29,7 +30,7 @@ function toCsv(rows: Registration[], editions: Edition[]) {
     const cells: unknown[] = [
       r.created_at ? new Date(r.created_at).toLocaleString('en-GB') : '',
       editions.find((e) => e.id === r.edition_id)?.title ?? '',
-      r.team_type === 'independent' ? 'Independent' : 'School',
+      r.team_type === 'solo' ? 'Solo' : r.team_type === 'independent' ? 'Independent' : 'School',
       r.team_name,
       r.school,
       r.school_address ?? r.district,
@@ -57,7 +58,12 @@ export default function RegistrationsAdmin() {
   const { rows, refresh, error } = useTable<Registration>('registrations', 'created_at');
   const { rows: editions } = useTable<Edition>('editions', 'number');
   const [filter, setFilter] = useState('all');
-  const [type, setType] = useState<'all' | 'school' | 'independent'>('all');
+  const [type, setType] = useState<'all' | 'school' | 'independent' | 'solo'>('all');
+  // solo applicants ticked for "Form a team"
+  const [picked, setPicked] = useState<string[]>([]);
+  const [teamName, setTeamName] = useState('');
+  const [forming, setForming] = useState(false);
+  const soloCount = rows.filter((r) => r.team_type === 'solo').length;
   const [q, setQ] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
 
@@ -75,6 +81,26 @@ export default function RegistrationsAdmin() {
     [rows, filter, type, q],
   );
   const people = shown.reduce((n, r) => n + r.members.length, 0);
+  const solos = shown.filter((r) => r.team_type === 'solo').length;
+  const pickedRows = rows.filter((r) => picked.includes(r.id!));
+  const pickedEditions = new Set(pickedRows.map((r) => r.edition_id));
+
+  const formTeam = async () => {
+    if (pickedRows.length < 2) return setMsg('Tick at least two solo applicants.');
+    if (pickedEditions.size > 1) return setMsg('Pick solo applicants from the same edition.');
+    if (teamName.trim().length < 2) return setMsg('Give the new team a name.');
+    if (!confirm(`Make “${teamName.trim()}” from ${pickedRows.map((r) => r.members[0]?.name).join(', ')}? Their solo entries become one team.`)) return;
+    setForming(true);
+    setMsg(null);
+    const { error: e } = await supabase!.rpc('form_team', { p_ids: picked, p_name: teamName.trim() });
+    setForming(false);
+    if (e) return setMsg(/team_name_taken/.test(e.message) ? 'That team name is already taken in this edition.' : e.message);
+    setPicked([]);
+    setTeamName('');
+    setType('all');
+    refresh();
+    setMsg(null);
+  };
 
   const download = () => {
     const blob = new Blob([toCsv(shown, editions)], { type: 'text/csv;charset=utf-8' });
@@ -87,7 +113,7 @@ export default function RegistrationsAdmin() {
 
   return (
     <Panel
-      title={`Registrations · ${shown.length} teams · ${people} people`}
+      title={`Registrations · ${shown.length - solos} teams${solos ? ` · ${solos} solo` : ''} · ${people} people`}
       action={
         <button className="btn btn-primary h-10 px-4 text-[14px]" onClick={download} disabled={!shown.length}>
           Export for Excel
@@ -109,9 +135,30 @@ export default function RegistrationsAdmin() {
           <option value="all">All team types</option>
           <option value="school">School teams</option>
           <option value="independent">Independent teams</option>
+          <option value="solo">Solo applicants ({soloCount})</option>
         </select>
         <input className="field h-11" placeholder="Search team, school, name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
+      {(type === 'solo' || picked.length > 0) && (
+        <div className="mb-4 rounded-xl border border-accent/40 bg-accent/[0.06] p-4">
+          <p className="text-[15px] font-medium">Form a team from solo applicants</p>
+          <p className="mt-1 text-[13px] text-muted">
+            Tick the solo applicants to put together (two or more), give the team a name, and press Form team. Their solo entries become one independent team; each student keeps their own school and guardian.
+          </p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input className="field h-11" placeholder="New team name" value={teamName} onChange={(e) => setTeamName(e.target.value)} />
+            <button className="btn btn-primary h-11 shrink-0 px-5 text-[14px]" onClick={formTeam} disabled={forming || picked.length < 2}>
+              {forming ? 'Forming…' : `Form team${picked.length ? ` (${picked.length})` : ''}`}
+            </button>
+            {picked.length > 0 && (
+              <button className="btn btn-ghost h-11 shrink-0 px-4 text-[14px]" onClick={() => setPicked([])}>
+                Clear
+              </button>
+            )}
+          </div>
+          {pickedRows.length > 0 && <p className="mt-2 text-[13px]">Picked: {pickedRows.map((r) => `${r.members[0]?.name} (${r.members[0]?.grade}${r.members[0]?.school ? `, ${r.members[0].school}` : ''})`).join(' · ')}</p>}
+        </div>
+      )}
       <ErrorLine msg={error || msg} />
       <div className="-mx-5 overflow-x-auto md:-mx-6">
         <table className="w-full min-w-[900px] text-left text-[14px]">
@@ -128,14 +175,31 @@ export default function RegistrationsAdmin() {
             {shown.map((r) => (
               <tr key={r.id} className="border-b border-line align-top">
                 <td className="px-5 py-3 md:px-6">
-                  <span className="font-medium">{r.team_name}</span>
-                  <span className={`mt-1 block w-fit rounded-full border px-2 py-0.5 text-[11px] ${r.team_type === 'independent' ? 'border-[#ffcf5a]/40 text-[#ffd77a]' : 'border-accent/40 text-accent'}`}>
-                    {r.team_type === 'independent' ? 'Independent' : 'School'}
-                  </span>
-                  {r.needs_members && <span className="mt-1 block text-[12px] text-[#ffd77a]">Needs members</span>}
+                  {r.team_type === 'solo' ? (
+                    <label className="flex cursor-pointer items-start gap-2">
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-4 w-4 accent-[var(--accent)]"
+                        checked={picked.includes(r.id!)}
+                        onChange={(e) => setPicked((p) => (e.target.checked ? [...p, r.id!] : p.filter((x) => x !== r.id)))}
+                        aria-label={`Pick ${r.members[0]?.name}`}
+                      />
+                      <span>
+                        <span className="font-medium">{r.members[0]?.name}</span>
+                        <span className="mt-1 block w-fit rounded-full border border-[#7cc4ff]/50 px-2 py-0.5 text-[11px] text-[#9fd3ff]">Solo · needs a team</span>
+                      </span>
+                    </label>
+                  ) : (
+                    <>
+                      <span className="font-medium">{r.team_name}</span>
+                      <span className={`mt-1 block w-fit rounded-full border px-2 py-0.5 text-[11px] ${r.team_type === 'independent' ? 'border-[#ffcf5a]/40 text-[#ffd77a]' : 'border-accent/40 text-accent'}`}>
+                        {r.team_type === 'independent' ? 'Independent' : 'School'}
+                      </span>
+                    </>
+                  )}
                 </td>
                 <td className="px-5 py-3 md:px-6">
-                  {r.team_type === 'independent' ? (
+                  {r.team_type !== 'school' && r.team_type ? (
                     <>
                       <span className="text-muted">Guardian</span> {r.guardian_name}
                       {r.guardian_phone && (
@@ -174,11 +238,16 @@ export default function RegistrationsAdmin() {
                   {r.members.map((m, i) => (
                     <div key={i} className="py-0.5">
                       {m.name}
-                      {i === 0 && <span className="ml-1 text-[11px] text-accent">lead</span>} <span className="text-muted">· {m.grade}</span>
+                      {i === 0 && r.team_type !== 'solo' && <span className="ml-1 text-[11px] text-accent">lead</span>} <span className="text-muted">· {m.grade}</span>
                       <div className="text-[12px] text-muted">
                         {m.email} · {m.phone}
                         {m.school ? ` · ${m.school}` : ''}
                       </div>
+                      {r.team_type !== 'solo' && (m as { guardian_name?: string }).guardian_name && (
+                        <div className="text-[12px] text-muted">
+                          Guardian {(m as { guardian_name?: string }).guardian_name} · {(m as { guardian_phone?: string }).guardian_phone}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </td>

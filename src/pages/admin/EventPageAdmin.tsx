@@ -3,7 +3,7 @@ import type { Edition, EditionDetails, FeePolicy } from '../../lib/types';
 import { feePolicyText } from '../../lib/data';
 import { useSite } from '../../lib/store';
 import { ErrorLine, F, Pill, Repeater, saveRow, Toggle, uploadFile, useTable } from './kit';
-import { HOME_SECTIONS } from '../../sections/EventInfo';
+import { DEFAULT_TONES, FIXED_TONE, HOME_SECTIONS, TONES } from '../../sections/EventInfo';
 import { TRACK_VISUALS } from '../../lib/types';
 
 type Txt = { text: string };
@@ -205,7 +205,7 @@ export default function EventPageAdmin() {
         </F>
       </Block>
 
-      <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page. A ticked section still stays hidden while it has no content." {...block('sections')}>
+      <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page (a ticked one still stays hidden while it has no content). Pick each section's background so neighbours contrast: deep green, near-black, cream or orange." {...block('sections')}>
         <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
           {HOME_SECTIONS.map((s) => {
             const on = !(d.hidden ?? []).includes(s.id);
@@ -222,9 +222,23 @@ export default function EventPageAdmin() {
                     setD({ hidden: [...h] });
                   }}
                 />
-                <span>
+                <span className="min-w-0 flex-1">
                   <span className="block text-[14.5px]">{s.label}</span>
                   {s.hint && <span className="block text-[12px] text-muted">{s.hint}</span>}
+                  {!FIXED_TONE.has(s.id) && (
+                    <select
+                      aria-label={`${s.label} background`}
+                      className="mt-2 h-8 w-full rounded-lg border border-line bg-bg px-2 text-[12.5px]"
+                      value={d.tones?.[s.id] || DEFAULT_TONES[s.id] || 'dark'}
+                      onChange={(x) => setD({ tones: { ...(d.tones ?? {}), [s.id]: x.target.value } })}
+                    >
+                      {TONES.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          Background: {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
                 </span>
               </label>
             );
@@ -233,6 +247,9 @@ export default function EventPageAdmin() {
         <div className="flex flex-wrap gap-2 sm:col-span-2">
           <button type="button" className="btn btn-ghost h-9 px-4 text-[13px]" onClick={() => setD({ hidden: [] })}>
             Show all
+          </button>
+          <button type="button" className="btn btn-ghost h-9 px-4 text-[13px]" onClick={() => setD({ tones: {} })}>
+            Default backgrounds
           </button>
           <span className="self-center text-[12.5px] text-muted">The gallery has its own switch in the Gallery tab.</span>
         </div>

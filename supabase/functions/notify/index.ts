@@ -6,15 +6,15 @@
 //   { check: true }                 is email switched on?   → { configured, smtp }
 //
 // A new registration also emails the team leader a confirmation (Admin → Registrations →
-// "Confirmation to the team leader"), sent through Gmail SMTP from private_settings.smtpUser.
+// "Confirmation to the team leader"), sent from private_settings.fromEmail (e.g. info@blinkbuzz.com.np).
+// That works through Resend once the address's domain is verified in Resend, or through SMTP.
 //
 // Public calls only act on a row created in the last 15 minutes that hasn't been mailed yet
 // (each registration is mailed once), so the endpoint can't be used to send mail at will.
 //
 // Secrets (Supabase → Edge Functions → Secrets):
-//   SMTP_PASSWORD   Gmail app password of the sending address (private_settings.smtpUser). When set,
-//                   every email goes out through Gmail, so Resend isn't needed.
-//   RESEND_API_KEY  optional fallback for the admin alerts
+//   RESEND_API_KEY  sends everything; from fromEmail once its domain is verified in Resend
+//   SMTP_PASSWORD   optional instead of Resend: password of the SMTP login private_settings.smtpUser (Gmail app password)
 //   NOTIFY_FROM     optional, e.g. "BlinkBuzz <hello@blinkbuzz.com.np>" once the domain is verified in Resend
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import nodemailer from 'npm:nodemailer@6.9.16';
@@ -38,6 +38,22 @@ const wrap = (title: string, body: string, foot: string) =>
 
 let senderName = 'BlinkBuzz';
 let smtpUser = '';
+let fromEmail = '';
+let domainOk = false;
+
+/** Is the domain of the sending address verified in Resend? */
+async function resendDomainVerified(key: string | undefined, email: string) {
+  const domain = email.split('@')[1]?.toLowerCase();
+  if (!key || !domain) return false;
+  try {
+    const res = await fetch('https://api.resend.com/domains', { headers: { Authorization: `Bearer ${key}` } });
+    if (!res.ok) return false;
+    const j = await res.json();
+    return (j.data ?? []).some((d: { name: string; status: string }) => d.name?.toLowerCase() === domain && d.status === 'verified');
+  } catch {
+    return false;
+  }
+}
 const SMTP_PASSWORD = (Deno.env.get('SMTP_PASSWORD') ?? '').replace(/\s+/g, '');
 
 /** Gmail first (when the app password is set), otherwise Resend. */
@@ -46,14 +62,14 @@ async function send(key: string | undefined, to: string[], subject: string, html
   if (SMTP_PASSWORD && smtpUser) {
     try {
       const t = nodemailer.createTransport({ host: 'smtp.gmail.com', port: 465, secure: true, auth: { user: smtpUser, pass: SMTP_PASSWORD } });
-      await t.sendMail({ from: `"${name}" <${smtpUser}>`, to: to.join(', '), subject, html, ...(replyTo ? { replyTo } : {}) });
+      await t.sendMail({ from: `"${name}" <${fromEmail || smtpUser}>`, to: to.join(', '), subject, html, ...(replyTo ? { replyTo } : {}) });
       return { ok: true, detail: '' };
     } catch (e) {
       return { ok: false, detail: `Gmail: ${(e as Error).message}` };
     }
   }
   if (!key) return { ok: false, detail: 'No email service set up.' };
-  const from = Deno.env.get('NOTIFY_FROM') ?? `${name} <onboarding@resend.dev>`;
+  const from = fromEmail && domainOk ? `${name} <${fromEmail}>` : (Deno.env.get('NOTIFY_FROM') ?? `${name} <onboarding@resend.dev>`);
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
@@ -77,8 +93,8 @@ function leaderMail(r: any, ed: any, brand: string, note: string) {
   const members = (r.members ?? []) as { name: string; grade?: string }[];
   const lead = members[0]?.name?.split(' ')[0] || 'there';
   const facts: [string, unknown][] = [
-    ['Team', r.team_name],
-    ['Registered as', r.team_type === 'independent' ? 'Independent team' : 'School / organization team'],
+    ['Team', r.team_type === 'solo' ? null : r.team_name],
+    ['Registered as', r.team_type === 'solo' ? 'Solo applicant: we will match you with a team' : r.team_type === 'independent' ? 'Independent team' : 'School / organization team'],
     ['School', r.school],
     ['Students', members.map((m, i) => `${i + 1}. ${m.name}${m.grade ? ` (${m.grade})` : ''}${i === 0 ? ' – team leader' : ''}`).join('\n')],
     ['Event day', ed?.starts_at ? `${fmtDate(ed.starts_at)}${ed?.details?.dateNote ? ` (${ed.details.dateNote})` : ''}` : null],
@@ -86,7 +102,7 @@ function leaderMail(r: any, ed: any, brand: string, note: string) {
   ];
   const html = wrap(
     `You're registered for ${brand}!`,
-    `<p>Hi ${esc(lead)},</p><p>Thank you for registering <b>${esc(r.team_name)}</b> for ${esc(brand)}${ed?.title ? ` ${esc(ed.title)}` : ''}. We've received your application.</p>` +
+    `<p>Hi ${esc(lead)},</p><p>Thank you for ${r.team_type === 'solo' ? 'applying' : `registering <b>${esc(r.team_name)}</b>`} for ${esc(brand)}${ed?.title ? ` ${esc(ed.title)}` : ''}. We've received your application.</p>` +
       table(facts) +
       `<h3 style="margin:22px 0 8px">What happens next</h3><ol style="padding-left:18px;margin:0">` +
       `<li style="margin:6px 0">We review applications and email selected teams${ed?.registration_closes ? ` after registration closes on ${esc(fmtDate(ed.registration_closes))}` : ''}.</li>` +
@@ -94,10 +110,10 @@ function leaderMail(r: any, ed: any, brand: string, note: string) {
       (ed?.needs_guardian ? `<li style="margin:6px 0">A parent or guardian signs consent for every participant under 18.</li>` : '') +
       `</ol>` +
       (note ? `<p style="margin-top:18px;white-space:pre-wrap">${esc(note)}</p>` : '') +
-      `<p style="margin-top:18px">Please share this email with your teammates. Questions? Just reply to this email.</p>`,
+      `<p style="margin-top:18px">${r.team_type === 'solo' ? 'We will email you when we have matched you with a team.' : 'Please share this email with your teammates.'} Questions? Just reply to this email.</p>`,
     `${esc(brand)} · ${SITE}`,
   );
-  return { subject: `${brand}: ${r.team_name} is registered`, html };
+  return { subject: r.team_type === 'solo' ? `${brand}: we've received your application` : `${brand}: ${r.team_name} is registered`, html };
 }
 
 Deno.serve(async (req) => {
@@ -111,8 +127,7 @@ Deno.serve(async (req) => {
   }
 
   const key = Deno.env.get('RESEND_API_KEY');
-  if (body.check) return json({ configured: !!key || !!SMTP_PASSWORD, resend: !!key, smtp: !!SMTP_PASSWORD });
-  if (!key && !SMTP_PASSWORD) return json({ ok: false, reason: 'Email is not switched on: add the SMTP_PASSWORD (Gmail) or RESEND_API_KEY secret in Supabase.' });
+  if (!body.check && !key && !SMTP_PASSWORD) return json({ ok: false, reason: 'Email is not switched on: add the SMTP_PASSWORD (Gmail) or RESEND_API_KEY secret in Supabase.' });
 
   const url = Deno.env.get('SUPABASE_URL')!;
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
@@ -121,6 +136,12 @@ Deno.serve(async (req) => {
   senderName = BRAND;
   const priv = async (k: string) => ((await db.from('private_settings').select('value').eq('key', k).maybeSingle()).data?.value ?? '').trim();
   smtpUser = await priv('smtpUser');
+  fromEmail = await priv('fromEmail');
+  const smtpReady = !!SMTP_PASSWORD && !!smtpUser;
+  domainOk = !smtpReady && !!fromEmail ? await resendDomainVerified(key, fromEmail) : false;
+  // can we send to anyone (not just ourselves) from the chosen address?
+  const canSendOut = smtpReady || domainOk;
+  if (body.check) return json({ configured: !!key || smtpReady, resend: !!key, smtp: smtpReady, fromEmail, domainVerified: domainOk, canSendOut });
   const recipients = async (setting: string) => {
     const { data } = await db.from('private_settings').select('value').eq('key', setting).maybeSingle();
     return (data?.value ?? '').split(/[,;\s]+/).filter((x: string) => x.includes('@')).slice(0, 5);
@@ -133,14 +154,14 @@ Deno.serve(async (req) => {
     const { data: isAdmin } = await asUser.rpc('is_admin');
     if (!isAdmin) return json({ ok: false, reason: 'Only admins can send a test email.' }, 403);
     if (body.to === 'confirm') {
-      if (!SMTP_PASSWORD) return json({ ok: false, reason: 'Add the SMTP_PASSWORD secret in Supabase first (the Gmail app password).' });
-      if (!smtpUser) return json({ ok: false, reason: 'Save the sending Gmail address first.' });
-      const to = (await recipients('registrationEmail')).length ? await recipients('registrationEmail') : [smtpUser];
+      if (!fromEmail) return json({ ok: false, reason: 'Save the “Send from” address first.' });
+      if (!canSendOut) return json({ ok: false, reason: `${fromEmail.split('@')[1]} is not verified in Resend yet. Verify it (Resend → Domains), then try again.` });
+      const to = (await recipients('registrationEmail')).length ? await recipients('registrationEmail') : [fromEmail];
       const { data: ed } = await db.from('editions').select('*').eq('is_current', true).maybeSingle();
       const sample = { team_name: 'Sample Team', team_type: 'school', school: 'Your School', members: [{ name: 'Team Leader', email: to[0], grade: 'Grade 11' }, { name: 'Student Two', grade: 'Grade 11' }, { name: 'Student Three', grade: 'Grade 12' }] };
       const m = leaderMail(sample, ed, BRAND, await priv('confirmNote'));
-      const r = await send(key, to, `[Test] ${m.subject}`, m.html, smtpUser);
-      return json(r.ok ? { ok: true, to } : { ok: false, reason: 'Gmail refused the email.', detail: r.detail }, r.ok ? 200 : 502);
+      const r = await send(key, to, `[Test] ${m.subject}`, m.html, fromEmail);
+      return json(r.ok ? { ok: true, to } : { ok: false, reason: 'The email was refused.', detail: r.detail }, r.ok ? 200 : 502);
     }
     const setting = body.to === 'partner' ? 'notifyEmail' : 'registrationEmail';
     const to = await recipients(setting);
@@ -159,7 +180,7 @@ Deno.serve(async (req) => {
     if (!r) return json({ ok: false, reason: 'nothing to send' });
     const to = await recipients('registrationEmail');
     const leader = ((r.members ?? [])[0]?.email ?? '').trim();
-    const confirmOn = (await priv('confirmLeader')) !== 'false' && !!SMTP_PASSWORD && !!smtpUser && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(leader);
+    const confirmOn = (await priv('confirmLeader')) !== 'false' && canSendOut && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(leader);
     if (!to.length && !confirmOn) return json({ ok: false, reason: 'no registration email set' });
     const { data: claimed } = await db.from('registrations').update({ notified_at: new Date().toISOString() }).eq('id', id).is('notified_at', null).select('id');
     if (!claimed?.length) return json({ ok: false, reason: 'already sent' });
@@ -169,22 +190,22 @@ Deno.serve(async (req) => {
     if (confirmOn) {
       const { data: ed } = await db.from('editions').select('*').eq('id', r.edition_id).maybeSingle();
       const m = leaderMail(r, ed, BRAND, await priv('confirmNote'));
-      leaderSent = (await send(key, [leader], m.subject, m.html, smtpUser)).ok;
+      leaderSent = (await send(key, [leader], m.subject, m.html, fromEmail)).ok;
     }
     if (!to.length) return json({ ok: true, leader: leaderSent });
 
     const members = (r.members ?? []) as { name: string; email: string; phone: string; grade: string; school?: string }[];
-    const indep = r.team_type === 'independent';
+    const indep = r.team_type !== 'school';
     const td = 'padding:6px 10px 6px 0';
     const list = members
       .map((m, i) => `<tr><td style="${td};color:#666">${i + 1}${i === 0 ? ' (lead)' : ''}</td><td style="${td}">${esc(m.name)}</td><td style="${td}">${esc(m.grade)}</td>${indep ? `<td style="${td}">${esc(m.school || '–')}</td>` : ''}<td style="${td}">${esc(m.email)}</td><td style="padding:6px 0">${esc(m.phone || '–')}</td></tr>`)
       .join('');
     const edition = (r as { editions?: { title?: string } }).editions?.title ?? 'the hackathon';
     const html = wrap(
-      `New team for ${edition}: ${r.team_name}`,
+      r.team_type === 'solo' ? `New solo applicant for ${edition}: ${members[0]?.name ?? ''}` : `New team for ${edition}: ${r.team_name}`,
       table([
         ['Team', r.team_name],
-        ['Registered as', indep ? 'Independent team' : 'School / organization team'],
+        ['Registered as', r.team_type === 'solo' ? 'Solo applicant (match into a team in Admin → Registrations)' : indep ? 'Independent team' : 'School / organization team'],
         ['School / organization', indep ? null : r.school],
         ['School address', indep ? null : r.school_address],
         ['School email', indep ? null : r.school_email],
@@ -198,7 +219,7 @@ Deno.serve(async (req) => {
       `All registrations: ${SITE}/admin → Registrations. Reply to this email to answer the team leader.`,
     );
     const first = members.find((m) => m.email)?.email;
-    const s = await send(key, to, `New registration: ${r.team_name} (${edition})`, html, first);
+    const s = await send(key, to, r.team_type === 'solo' ? `New solo applicant: ${members[0]?.name ?? ''} (${edition})` : `New registration: ${r.team_name} (${edition})`, html, first);
     if (!s.ok) return json({ ok: false, reason: 'send failed', detail: s.detail, leader: leaderSent }, 502);
     return json({ ok: true, leader: leaderSent });
   }

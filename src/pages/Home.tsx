@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Nav from '../components/Nav';
@@ -13,7 +13,8 @@ import Sponsors from '../sections/Sponsors';
 import Faq from '../sections/Faq';
 import Register from '../sections/Register';
 import Footer from '../sections/Footer';
-import { About, Challenges, Contact, FactsStrip, Judging, KeyDates, PartnerWithUs, Prizes, RegisterBand, Safety, Schedule, useShown, WhoCanJoin } from '../sections/EventInfo';
+import { About, Challenges, Contact, FactsStrip, Judging, PartnerWithUs, Prizes, RegisterBand, Safety, Schedule, useShown, useTone, WhoCanJoin } from '../sections/EventInfo';
+import KeyDatesTimeline from '../sections/KeyDatesTimeline';
 import { SectionsSkeleton } from '../components/Skeleton';
 import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
@@ -66,6 +67,12 @@ export default function Home() {
     },
   });
   const show = useShown();
+  const toneOf = useTone();
+  /** wrap a section in its background mood; deep green is the page itself */
+  const T = (id: string, node: React.ReactNode) => {
+    const t = toneOf(id);
+    return t === 'dark' ? node : <div data-tone={t}>{node}</div>;
+  };
   const { hash } = useLocation();
   const [gl] = useState(hasWebGL);
   const mobile = useMediaQuery('(max-width: 767px)');
@@ -91,25 +98,25 @@ export default function Home() {
         {!loading && (
           <>
             {show('facts') && <FactsStrip />}
-            {show('about') && <About />}
-            {show('challenges') && <Challenges />}
-            {show('who') && <WhoCanJoin />}
-            {show('tracks') && <Tracks />}
-            {show('how') && <HowItWorks gl={gl} />}
-            {show('dates') && <KeyDates />}
-            {show('schedule') && <Schedule />}
-            {show('judging') && <Judging />}
+            {show('about') && T('about', <About />)}
+            {show('challenges') && T('challenges', <Challenges />)}
+            {show('who') && T('who', <WhoCanJoin />)}
+            {show('tracks') && T('tracks', <Tracks />)}
+            {show('how') && T('how', <HowItWorks gl={gl} />)}
+            {show('dates') && <KeyDatesTimeline />}
+            {show('schedule') && T('schedule', <Schedule />)}
+            {show('judging') && T('judging', <Judging />)}
             {show('prizes') && <Prizes />}
-            {show('safety') && <Safety />}
-            {show('cta') && <RegisterBand />}
+            {show('safety') && T('safety', <Safety />)}
+            {show('cta') && T('cta', <RegisterBand />)}
             {show('orbit') && <Editions />}
-            {show('showcase') && <Showcase />}
+            {show('showcase') && T('showcase', <Showcase />)}
             {settingOn(settings.showGallery) && <Gallery />}
-            {show('sponsors') && <Sponsors />}
-            {show('partner') && <PartnerWithUs />}
+            {show('sponsors') && T('sponsors', <Sponsors />)}
+            {show('partner') && T('partner', <PartnerWithUs />)}
             {show('register') && <Register gl={gl} />}
-            {show('faq') && <Faq />}
-            {show('contact') && <Contact />}
+            {show('faq') && T('faq', <Faq />)}
+            {show('contact') && T('contact', <Contact />)}
           </>
         )}
       </main>

@@ -355,3 +355,8 @@ grant execute on function public.team_name_available(uuid, text) to anon, authen
 -- ── Event page: fee policy and admin-editable page content ──
 alter table public.editions add column if not exists fee_policy text not null default 'after_selection' check (fee_policy in ('after_selection', 'on_apply_refundable', 'on_apply_nonrefundable'));
 alter table public.editions add column if not exists details jsonb not null default '{}'::jsonb;
+
+-- ── Solo applicants and admin "form a team" ──
+alter table public.registrations drop constraint if exists registrations_team_type_check;
+alter table public.registrations add constraint registrations_team_type_check check (team_type in ('school', 'independent', 'solo'));
+-- public.form_team(p_ids uuid[], p_name text): see migration solo_applicants_form_team (admin only; merges solo rows into one independent team)

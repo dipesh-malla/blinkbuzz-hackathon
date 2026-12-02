@@ -4,8 +4,8 @@ import { Pill, Toggle } from './kit';
 
 /**
  * "Confirmation to the team leader": after a team registers, Student 1 gets an email from the
- * organisers' Gmail. The address lives in private_settings (admins only); the Gmail app password
- * is a Supabase secret (SMTP_PASSWORD) and never touches the site or the database.
+ * organisers' address (private_settings.fromEmail, admins only). It goes out through Resend once
+ * that address's domain is verified there; no password is stored on the site.
  */
 export default function LeaderConfirm() {
   const [from, setFrom] = useState('');
@@ -13,27 +13,30 @@ export default function LeaderConfirm() {
   const [on, setOn] = useState(true);
   const [note, setNote] = useState('');
   const [savedNote, setSavedNote] = useState('');
-  const [smtp, setSmtp] = useState<boolean | null>(null);
+  const [status, setStatus] = useState<{ canSendOut: boolean; domainVerified: boolean; resend: boolean } | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const check = () =>
+    supabase!.functions
+      .invoke('notify', { body: { check: true } })
+      .then(({ data }) => setStatus({ canSendOut: !!data?.canSendOut, domainVerified: !!data?.domainVerified, resend: !!data?.resend }))
+      .catch(() => setStatus({ canSendOut: false, domainVerified: false, resend: false }));
 
   useEffect(() => {
     supabase!
       .from('private_settings')
       .select('key, value')
-      .in('key', ['smtpUser', 'confirmLeader', 'confirmNote'])
+      .in('key', ['fromEmail', 'confirmLeader', 'confirmNote'])
       .then(({ data }) => {
         const get = (k: string) => data?.find((r) => r.key === k)?.value ?? '';
-        setFrom(get('smtpUser'));
-        setSavedFrom(get('smtpUser'));
+        setFrom(get('fromEmail'));
+        setSavedFrom(get('fromEmail'));
         setOn(get('confirmLeader') !== 'false');
         setNote(get('confirmNote'));
         setSavedNote(get('confirmNote'));
       });
-    supabase!.functions
-      .invoke('notify', { body: { check: true } })
-      .then(({ data }) => setSmtp(!!data?.smtp))
-      .catch(() => setSmtp(false));
+    check();
   }, []);
 
   const put = async (key: string, value: string) => {
@@ -48,12 +51,13 @@ export default function LeaderConfirm() {
     if (from.trim() && !validFrom) return setMsg({ ok: false, text: 'Check the email address.' });
     setMsg(null);
     try {
-      await put('smtpUser', from.trim());
+      await put('fromEmail', from.trim());
       await put('confirmNote', note.trim());
       setSavedFrom(from.trim());
       setSavedNote(note.trim());
       setNote(note.trim());
       setMsg({ ok: true, text: 'Saved.' });
+      check();
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     }
@@ -86,32 +90,31 @@ export default function LeaderConfirm() {
         /* not JSON */
       }
     }
-    const hint = /535|Username and Password not accepted|BadCredentials/i.test(detail ?? '')
-      ? ' Gmail rejected the login: check that SMTP_PASSWORD is the 16-letter app password of this exact address.'
-      : '';
+    const hint = '';
     setMsg({ ok: false, text: `${reason ?? error?.message ?? 'Could not send.'}${hint}${detail && !hint ? ` (${detail.slice(0, 160)})` : ''}` });
   };
 
-  const ready = smtp && !!savedFrom;
+  const ready = !!status?.canSendOut && !!savedFrom;
+  const domain = savedFrom.split('@')[1] ?? 'your domain';
 
   return (
     <div className="mb-5 rounded-xl border border-line bg-bg/60 p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <p className="text-[15px] font-medium">Confirmation email to the team leader</p>
-          {smtp === null ? null : ready && on ? <Pill tone="on">On</Pill> : !on ? <Pill tone="off">Off</Pill> : <Pill tone="warn">Needs setup</Pill>}
+          {status === null ? null : ready && on ? <Pill tone="on">On</Pill> : !on ? <Pill tone="off">Off</Pill> : <Pill tone="warn">Needs setup</Pill>}
         </div>
       </div>
-      <p className="mt-1 text-[13px] text-muted">When a team registers, Student 1 (the team leader) gets an email with the team details and what happens next, sent from the Gmail address below.</p>
+      <p className="mt-1 text-[13px] text-muted">When a team registers, Student 1 (the team leader) gets an email with the team details and what happens next, sent from the address below.</p>
 
       <div className="mt-4">
         <Toggle on={on} onChange={toggle} title="Send the confirmation" hint="Off: only you get the registration email." />
       </div>
 
       <label className="mt-4 block">
-        <span className="label">Send from (Gmail address)</span>
+        <span className="label">Send from</span>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <input className="field h-11" type="email" placeholder="info.blinkbuzz@gmail.com" value={from} onChange={(e) => setFrom(e.target.value)} />
+          <input className="field h-11" type="email" placeholder="info@blinkbuzz.com.np" value={from} onChange={(e) => setFrom(e.target.value)} />
           <button className="btn btn-primary h-11 shrink-0 px-5 text-[14px]" onClick={save} disabled={!dirty}>
             Save
           </button>
@@ -127,13 +130,15 @@ export default function LeaderConfirm() {
       </label>
 
       <p className="mt-2 text-[13px] text-muted">
-        {smtp === null
+        {status === null
           ? 'Checking email setup…'
-          : smtp
-            ? savedFrom
-              ? `Ready: confirmations go out from ${savedFrom}. Your own registration alerts above are sent from it too.`
-              : 'The Gmail password is set: now save the Gmail address it belongs to.'
-            : 'Not set up yet: add the Gmail app password as the SMTP_PASSWORD secret in Supabase (Edge Functions → Secrets). Never type it here.'}
+          : !savedFrom
+            ? 'Save the address the emails should come from.'
+            : ready
+              ? `Ready: confirmations and your own alerts go out from ${savedFrom}.`
+              : !status.resend
+                ? 'Email isn’t connected: the RESEND_API_KEY secret is missing in Supabase.'
+                : `Waiting for ${domain} to be verified in Resend (resend.com → Domains). Until then nothing is sent to team leaders; your own alerts still arrive.`}
       </p>
       {msg && <p className={`mt-1 text-[13px] ${msg.ok ? 'text-accent' : 'text-[#ff6b6b]'}`}>{msg.text}</p>}
     </div>

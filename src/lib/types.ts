@@ -57,6 +57,8 @@ export type EditionDetails = {
   challenges?: { name: string; text: string; color: string; visual: string }[];
   /** home-page sections switched off in Admin → Event page */
   hidden?: string[];
+  /** background mood per home section: dark | cream | orange | black */
+  tones?: Record<string, string>;
   challengeIntro?: string;
   steps?: { title: string; text: string }[];
   judging?: { name: string; weight: string }[];
@@ -147,7 +149,7 @@ export type Registration = {
   id?: string;
   edition_id: string;
   team_name: string;
-  team_type?: TeamType;
+  team_type?: TeamType | 'solo';
   school: string | null; // school teams: the school's name
   district?: string | null; // older registrations only
   school_address?: string | null;
