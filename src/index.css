@@ -1194,3 +1194,17 @@ html.lenis body {
   .pz-cap { min-height: 62px; padding: 9px 10px; font-size: 13px; }
   .pz-cap-t { gap: 7px; }
 }
+
+/* Skyline: back to the earlier composition (temple bottom-left, sage curve + orange wedge on the right),
+   but inset from the page edge with a soft left fade so it no longer sticks to the left */
+.hw-foot { display: block !important; height: clamp(180px, 16vw, 250px) !important; overflow: hidden; }
+.hw-foot img { position: absolute !important; left: clamp(20px, 6vw, 110px) !important; bottom: 0 !important; width: min(820px, 58%) !important; height: auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 72%, transparent 97%) !important; mask-image: linear-gradient(90deg, transparent 0%, #000 10%, #000 72%, transparent 97%) !important; }
+.hw-wave, .hw-wave2 { display: block !important; }
+.hw-foot::before { display: none; }
+.hw-foot::after { height: 26%; }
+@media (max-width: 760px) { .hw-foot img { left: 0 !important; width: 100% !important; } .hw-wave2 { display: none !important; } }
+.hw-foot { height: clamp(210px, 19vw, 290px) !important; }
+.hw-foot img { width: min(900px, 60%) !important; }
+.hw-wave { width: 46% !important; height: 58% !important; right: -1% !important; }
+.hw-wave2 { width: 22% !important; bottom: 30% !important; }
