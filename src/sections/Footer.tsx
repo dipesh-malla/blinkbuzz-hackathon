@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { site } from '../config/site';
 import { useSite } from '../lib/store';
 import { filledDetails } from '../lib/data';
@@ -83,11 +83,6 @@ export default function Footer() {
                   <button className="link-draw" onClick={() => go('faq')}>
                     FAQ
                   </button>
-                </li>
-                <li>
-                  <Link className="link-draw text-muted" to="/admin">
-                    Organiser login
-                  </Link>
                 </li>
               </ul>
             </div>

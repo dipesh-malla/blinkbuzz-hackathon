@@ -250,7 +250,10 @@ export function WhoCanJoin({ waveTo }: { waveTo?: string }) {
   const img = /^https?:/.test(d.whoImage ?? '') ? d.whoImage! : `${import.meta.env.BASE_URL}${d.whoImage?.trim() ? d.whoImage.replace(/^\//, '') : 'who-band.webp'}`;
   return (
     <section id="who" className={`wj ${waveTo ? 'has-wave' : ''}`}>
-      <img className="wj-band" src={img} alt="Students working together on a laptop" loading="lazy" decoding="async" />
+      <picture>
+        {!d.whoImage?.trim() && <source media="(max-width: 1100px)" srcSet={`${import.meta.env.BASE_URL}who-students.webp`} width={720} height={550} />}
+        <img className="wj-band" src={img} alt="Students working together on a laptop" width={1536} height={550} loading="lazy" decoding="async" />
+      </picture>
       <div className="wj-in">
         <div className="wj-left">
           <p className="wj-label">Who can join ?</p>

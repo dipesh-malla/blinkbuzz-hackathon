@@ -254,6 +254,7 @@ html.lenis body {
     border: 1px solid var(--line);
     color: var(--ink);
     background: color-mix(in oklab, var(--ink) 4%, transparent);
+    -webkit-backdrop-filter: blur(10px);
     backdrop-filter: blur(10px);
   }
   .btn-ghost:hover {
@@ -1166,3 +1167,30 @@ html.lenis body {
 /* skyline now has a transparent backdrop: show it whole, no masks needed except the right fade */
 .hw-foot img { mix-blend-mode: normal; filter: none; -webkit-mask-image: linear-gradient(90deg, #000 70%, transparent 96%); mask-image: linear-gradient(90deg, #000 70%, transparent 96%); -webkit-mask-composite: source-over; mask-composite: add; }
 .hw-foot::after { height: 28%; }
+
+/* Who can join on tablets/phones: a crop of just the students, shown whole and scaling with the screen (no zoomed cover crop) */
+@media (max-width: 1100px) {
+  .wj-band { width: 100%; height: auto !important; aspect-ratio: 720 / 550; object-fit: contain; max-width: 760px; margin: 0 auto; display: block;
+    -webkit-mask-image: linear-gradient(0deg, transparent, #000 18%), linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); -webkit-mask-composite: source-in;
+    mask-image: linear-gradient(0deg, transparent, #000 18%), linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); mask-composite: intersect; }
+}
+@media (max-width: 720px) { .wj-band { height: auto !important; } }
+
+/* Kathmandu skyline: full scene, centred and spanning the width, sinking into the sage of the next section */
+.hw-foot { height: auto !important; margin-top: clamp(40px, 5vw, 80px); overflow: visible; display: flex; justify-content: center; }
+.hw-foot img { position: relative !important; left: auto !important; bottom: auto !important; display: block; width: min(1280px, 100%) !important; max-width: none; height: auto;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%) !important; mask-image: linear-gradient(90deg, transparent 0%, #000 12%, #000 88%, transparent 100%) !important; }
+.hw-wave, .hw-wave2 { display: none; }
+.hw-foot::after { height: 30%; }
+.hw-foot::before { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 22%; background: #dde8dd; z-index: 1; -webkit-mask-image: linear-gradient(180deg, transparent, #000 60%); mask-image: linear-gradient(180deg, transparent, #000 60%); }
+@media (max-width: 760px) { .hw-foot img { width: 150% !important; max-width: none; } .hw-foot { overflow: hidden; } }
+
+/* Prizes on phones/tablets: a 2-up grid of upright cards that flows in the page (nothing hidden under the next section) */
+@media (max-width: 720px) {
+  .pz-deck { height: auto !important; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .pz-tile { position: relative !important; top: 0 !important; left: 0 !important; width: 100% !important; height: auto !important; aspect-ratio: 3 / 4; transform: none !important; filter: none !important; }
+  .pz-tile:last-child:nth-child(odd) { grid-column: 1 / -1; aspect-ratio: auto; height: 220px !important; }
+  .pz-art { inset: 14px 0 78px 0; }
+  .pz-cap { min-height: 62px; padding: 9px 10px; font-size: 13px; }
+  .pz-cap-t { gap: 7px; }
+}
