@@ -162,6 +162,27 @@ export function feeLabel(fee: number) {
   return fee > 0 ? `NPR ${fee.toLocaleString('en-IN')}` : 'Free';
 }
 
+/**
+ * Fills {fee}, {fee_rule}, {prize_pool}, {date}, {closes}, {venue}, {team}, {places}, {grades} in admin-written text
+ * (FAQ answers, intros…) from the edition, so one change in Admin → Event page → Key details updates every sentence.
+ */
+export function fillTokens(text: string, e?: Edition | null) {
+  if (!e || !text.includes('{')) return text;
+  const levels = (e.participant_levels ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  const map: Record<string, string> = {
+    fee: e.fee_npr > 0 ? feeLabel(e.fee_npr) : 'free',
+    fee_rule: feePolicyText(e.fee_npr, e.fee_policy),
+    prize_pool: e.details?.prizePool?.trim() || 'to be announced',
+    date: e.starts_at ? formatDate(e.starts_at) : 'to be announced',
+    closes: e.registration_closes ? formatDate(e.registration_closes) : 'to be announced',
+    venue: e.venue ?? 'to be announced',
+    team: teamLabel(e.team_min, e.team_max).replace(' members', ''),
+    places: e.details?.places?.trim() || '',
+    grades: levels.length ? levels.join(' and ').replace(/ and (?=.* and )/g, ', ') : e.audience,
+  };
+  return text.replace(/\{(\w+)\}/g, (m, k: string) => map[k] ?? m);
+}
+
 /** One line on when the fee is paid, from the edition's fee policy. */
 export function feePolicyText(fee: number, policy: FeePolicy = 'after_selection') {
   if (fee <= 0) return 'Free to enter.';

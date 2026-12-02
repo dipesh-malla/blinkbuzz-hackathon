@@ -67,7 +67,8 @@ export default function Nav() {
   // hidden sections (Admin → Settings) drop out of the menu too
   const d = current?.details ?? {};
   const off = d.hidden ?? [];
-  const shown = links.filter((l) => {
+  const named = links.map((l) => (l.id === 'challenges' && d.challengeTag?.trim() ? { ...l, label: d.challengeTag.trim().replace(/^what you(’|')ll gain$/i, 'Skills') } : l));
+  const shown = named.filter((l) => {
     if (l.id === 'gallery') return settingOn(settings.showGallery);
     if (off.includes(l.id)) return false;
     if (l.id === 'about') return !!d.about?.trim();

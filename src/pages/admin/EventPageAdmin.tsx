@@ -43,7 +43,7 @@ export default function EventPageAdmin() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
-  const [open, setOpen] = useState<string>('sections');
+  const [open, setOpen] = useState<string>('key');
 
   useEffect(() => {
     if (!id && rows.length) setId((rows.find((r) => r.is_current) ?? rows[0]).id);
@@ -81,10 +81,17 @@ export default function EventPageAdmin() {
         fee_npr: e.fee_npr,
         fee_policy: e.fee_policy ?? 'after_selection',
         timeline: e.timeline,
-        prizes: e.prizes,
+        prizes: e.prizes.filter((p) => p.place?.trim() || p.reward?.trim()),
         venue: e.venue || null,
         audience: e.audience,
         registration_open: e.registration_open,
+        starts_at: e.starts_at || null,
+        ends_at: e.starts_at ? (e.ends_at && e.ends_at >= e.starts_at ? e.ends_at : e.starts_at) : null,
+        start_time: e.start_time || null,
+        registration_closes: e.registration_closes || null,
+        team_min: e.team_min,
+        team_max: Math.max(e.team_min, e.team_max),
+        participant_levels: e.participant_levels ?? '',
       });
       await refresh();
       reload();
@@ -132,6 +139,72 @@ export default function EventPageAdmin() {
         </label>
       </div>
 
+      <Block
+        title="Key details"
+        shown={true}
+        hint="Set these once: the facts strip, register form, prize section, edition page, FAQ answers and search results all read from here. In FAQ answers, write {fee}, {fee_rule}, {prize_pool}, {date}, {closes}, {venue}, {team} or {grades} and the current value is filled in."
+        {...block('key')}
+      >
+        <F label="Registration fee per team (NPR, 0 = free)">
+          <input className="field" type="number" min={0} value={e.fee_npr} onChange={(x) => setEd({ fee_npr: Math.max(0, +x.target.value) })} />
+        </F>
+        <F label="When is the fee paid?">
+          <select className="field" value={e.fee_policy ?? 'after_selection'} onChange={(x) => setEd({ fee_policy: x.target.value as FeePolicy })}>
+            <option value="after_selection">After the team is selected (apply free)</option>
+            <option value="on_apply_refundable">When applying, refunded if not selected</option>
+            <option value="on_apply_nonrefundable">When applying, not refundable</option>
+          </select>
+        </F>
+        <p className="rounded-xl border border-line bg-bg/40 p-3 text-[14px] sm:col-span-2">
+          <span className="text-muted">The site says: </span>
+          {feePolicyText(e.fee_npr, e.fee_policy)}
+        </p>
+        <F label="Total prize pool (empty = not shown yet)">
+          <input className="field" placeholder="e.g. NPR 75,000" value={d.prizePool ?? ''} onChange={(x) => setD({ prizePool: x.target.value })} />
+        </F>
+        <F label="Places (e.g. About 80)">
+          <input className="field" value={d.places ?? ''} onChange={(x) => setD({ places: x.target.value })} />
+        </F>
+        <F label="Event date">
+          <input className="field" type="date" value={e.starts_at ?? ''} onChange={(x) => setEd({ starts_at: x.target.value || null })} />
+        </F>
+        <F label="Start time (Nepal time)">
+          <input className="field" type="time" value={e.start_time?.slice(0, 5) ?? ''} onChange={(x) => setEd({ start_time: x.target.value || null })} />
+        </F>
+        <F label="Date note (e.g. 16 Magh 2083)">
+          <input className="field" value={d.dateNote ?? ''} onChange={(x) => setD({ dateNote: x.target.value })} />
+        </F>
+        <F label="Length (e.g. 9 hours)">
+          <input className="field" value={d.hours ?? ''} onChange={(x) => setD({ hours: x.target.value })} />
+        </F>
+        <F label="Registration closes (end of this day, Nepal time)">
+          <input
+            className="field"
+            type="date"
+            value={e.registration_closes ? new Date(new Date(e.registration_closes).getTime() + 345 * 60000).toISOString().slice(0, 10) : ''}
+            onChange={(x) => setEd({ registration_closes: x.target.value ? new Date(`${x.target.value}T23:59:00+05:45`).toISOString() : null })}
+          />
+        </F>
+        <div className="self-end">
+          <Toggle on={!!e.registration_open} onChange={(v) => setEd({ registration_open: v })} title="Registration open" hint="Off hides the form." />
+        </div>
+        <F label="Venue">
+          <input className="field" value={e.venue ?? ''} onChange={(x) => setEd({ venue: x.target.value })} placeholder="Kathmandu (venue to be confirmed)" />
+        </F>
+        <F label="Who can join (one line)">
+          <input className="field" value={e.audience ?? ''} onChange={(x) => setEd({ audience: x.target.value })} />
+        </F>
+        <F label="Smallest team">
+          <input className="field" type="number" min={1} value={e.team_min} onChange={(x) => setEd({ team_min: Math.max(1, +x.target.value) })} />
+        </F>
+        <F label="Largest team">
+          <input className="field" type="number" min={1} value={e.team_max} onChange={(x) => setEd({ team_max: Math.max(1, +x.target.value) })} />
+        </F>
+        <F label="Grades on the form (comma separated)" wide>
+          <input className="field" value={e.participant_levels ?? ''} onChange={(x) => setEd({ participant_levels: x.target.value })} placeholder="Grade 11, Grade 12" />
+        </F>
+      </Block>
+
       <Block title="What shows on the home page" shown={true} hint="Untick a section to hide it from the home page. A ticked section still stays hidden while it has no content." {...block('sections')}>
         <div className="grid grid-cols-1 gap-2 sm:col-span-2 sm:grid-cols-2 lg:grid-cols-3">
           {HOME_SECTIONS.map((s) => {
@@ -165,40 +238,11 @@ export default function EventPageAdmin() {
         </div>
       </Block>
 
-      <Block title="Name, tagline and facts strip" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
+      <Block title="Name and tagline" shown={true} hint="The facts strip under the top banner shows the date, place, who, length, team size, fee and places." {...block('basics')}>
         {text('fullName', 'Full name (e.g. Nepal Innovation, Research & eXperimentation)', { wide: true })}
         {text('tagline', 'Tagline', { placeholder: 'From pressure to possibility' })}
         {text('organiser', 'Organised by', { placeholder: 'Blink Buzz Creation' })}
-        {text('dateNote', 'Date note under the date (e.g. 16 Magh 2083)')}
-        {text('hours', 'Length (e.g. 9 hours)')}
-        {text('places', 'Places (e.g. About 80)')}
-        <F label="Venue (shown on the site)">
-          <input className="field" value={e.venue ?? ''} onChange={(x) => setEd({ venue: x.target.value })} placeholder="Kathmandu (venue to be confirmed)" />
-        </F>
-        <F label="Who can join (one line)" wide>
-          <input className="field" value={e.audience ?? ''} onChange={(x) => setEd({ audience: x.target.value })} />
-        </F>
-        <p className="text-[13px] text-muted sm:col-span-2">Date, start time, team size and grades are in the Editions tab. The site name and logo are in the Brand tab.</p>
-      </Block>
-
-      <Block title="Fee and registration" shown={true} {...block('fee')}>
-        <F label="Fee per team in NPR (0 = free)">
-          <input className="field" type="number" min={0} value={e.fee_npr} onChange={(x) => setEd({ fee_npr: Math.max(0, +x.target.value) })} />
-        </F>
-        <F label="When is the fee paid?">
-          <select className="field" value={e.fee_policy ?? 'after_selection'} onChange={(x) => setEd({ fee_policy: x.target.value as FeePolicy })}>
-            <option value="after_selection">After the team is selected (apply free)</option>
-            <option value="on_apply_refundable">When applying, refunded if not selected</option>
-            <option value="on_apply_nonrefundable">When applying, not refundable</option>
-          </select>
-        </F>
-        <p className="rounded-xl border border-line bg-bg/40 p-3 text-[14px] sm:col-span-2">
-          <span className="text-muted">The site says: </span>
-          {feePolicyText(e.fee_npr, e.fee_policy)}
-        </p>
-        <div className="sm:col-span-2">
-          <Toggle on={!!e.registration_open} onChange={(v) => setEd({ registration_open: v })} title="Registration open" hint="Off hides the form and shows ‘Get notified’ instead." />
-        </div>
+        <p className="text-[13px] text-muted sm:col-span-2">Fee, prize pool, dates, venue and team size are in Key details above. The site name and logo are in the Brand tab.</p>
       </Block>
 
       <Block title="About and why it matters" shown={has(d.about) || has(d.statFigure)} {...block('about')}>
@@ -214,8 +258,10 @@ export default function EventPageAdmin() {
         {lines('eligibility', 'One line per rule', 'e.g. No programming experience needed')}
       </Block>
 
-      <Block title="Challenge areas" shown={!!d.challenges?.some((c) => has(c.name))} hint="The problems teams choose from. The AI / FinTech tracks in the 3D brain are separate (Tracks tab)." {...block('challenges')}>
-        {text('challengeTitle', 'Heading', { placeholder: 'Five challenge areas.' })}
+      <Block title="Skills / challenge cards" shown={!!d.challenges?.some((c) => has(c.name))} hint="Coloured cards with a moving picture: use them for the skills students build, or for challenge areas once you want to reveal them. The AI / FinTech tracks in the 3D brain are separate (Tracks tab)." {...block('challenges')}>
+        {text('challengeTitle', 'Heading', { placeholder: 'Skills you’ll sharpen.' })}
+        {text('challengeTag', 'Small label above the heading (also the menu name)', { placeholder: 'What you’ll gain' })}
+        {text('challengeLabel', 'Word on each card (Skill → “Skill 01”)', { placeholder: 'Skill' })}
         {text('challengeIntro', 'Intro line', { area: 2 })}
         <F label="Challenges" wide>
           <div className="space-y-2">
@@ -238,7 +284,7 @@ export default function EventPageAdmin() {
               );
             })}
             <button type="button" className="text-[14px] text-accent hover:underline" onClick={() => setD({ challenges: [...(d.challenges ?? []), { name: '', text: '', color: '#ff8a00', visual: 'idea' }] })}>
-              + Add challenge
+              + Add card
             </button>
           </div>
         </F>
@@ -279,9 +325,55 @@ export default function EventPageAdmin() {
         </F>
       </Block>
 
-      <Block title="Prizes" shown={!!d.prizeItems?.some((x) => has(x.text)) || e.prizes.length > 0} {...block('prizes')}>
-        <F label="Prize amounts (optional; add when confirmed)" wide>
-          <Repeater value={e.prizes} onChange={(v) => setEd({ prizes: v })} blank={{ place: '', reward: '' }} fields={[{ key: 'place', label: 'Place', placeholder: 'Winner' }, { key: 'reward', label: 'Reward', placeholder: 'NPR 40,000' }]} />
+      <Block title="Prizes" shown={!!d.prizeItems?.some((x) => has(x.text)) || e.prizes.some((p) => has(p.reward)) || has(d.prizePool)} {...block('prizes')}>
+        <F label="Prizes by place (shown as a podium: the first three rows are 1st, 2nd, 3rd)" wide>
+          <div className="space-y-2">
+            {e.prizes.map((p, i) => {
+              const upd = (q: Partial<typeof p>) => setEd({ prizes: e.prizes.map((x, j) => (j === i ? { ...x, ...q } : x)) });
+              const move = (dir: number) => {
+                const a = [...e.prizes];
+                const j = i + dir;
+                if (j < 0 || j >= a.length) return;
+                [a[i], a[j]] = [a[j], a[i]];
+                setEd({ prizes: a });
+              };
+              return (
+                <div key={i} className="grid grid-cols-1 gap-2 rounded-xl border border-line p-3 sm:grid-cols-[1fr_1fr_1.3fr_auto]">
+                  <input className="field h-11" placeholder="Place, e.g. First prize" aria-label="Place" value={p.place} onChange={(x) => upd({ place: x.target.value })} />
+                  <input className="field h-11" placeholder="Reward, e.g. NPR 40,000" aria-label="Reward" value={p.reward} onChange={(x) => upd({ reward: x.target.value })} />
+                  <input className="field h-11" placeholder="Extra (optional), e.g. + trophy and medals" aria-label="Extra" value={p.note ?? ''} onChange={(x) => upd({ note: x.target.value })} />
+                  <div className="flex gap-1">
+                    <button type="button" className="btn btn-ghost h-11 px-3 text-[13px]" onClick={() => move(-1)} aria-label="Move up">
+                      ↑
+                    </button>
+                    <button type="button" className="btn btn-ghost h-11 px-3 text-[13px]" onClick={() => move(1)} aria-label="Move down">
+                      ↓
+                    </button>
+                    <button type="button" className="btn btn-ghost h-11 px-3 text-[13px]" onClick={() => setEd({ prizes: e.prizes.filter((_, j) => j !== i) })}>
+                      Remove
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+            <div className="flex flex-wrap gap-2">
+              {['First prize', 'Second prize', 'Third prize', 'Best innovation', 'Best presentation'].map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  disabled={e.prizes.some((p) => p.place === name)}
+                  className="btn btn-ghost h-9 px-3 text-[13px] disabled:opacity-40"
+                  onClick={() => setEd({ prizes: [...e.prizes, { place: name, reward: '' }] })}
+                >
+                  + {name}
+                </button>
+              ))}
+              <button type="button" className="btn btn-ghost h-9 px-3 text-[13px]" onClick={() => setEd({ prizes: [...e.prizes, { place: '', reward: '' }] })}>
+                + Other
+              </button>
+            </div>
+            <span className="block text-[12.5px] text-muted">A prize shows on the site once it has a reward. The same list shows on the edition page.</span>
+          </div>
         </F>
         {lines('prizeItems', 'What every team can win', 'e.g. Certificates for every participant')}
         {text('prizeNote', 'Note (e.g. prizes for under-18s go to a guardian or as learning credits)', { area: 2 })}

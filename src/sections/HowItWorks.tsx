@@ -42,9 +42,6 @@ export default function HowItWorks(_props: { gl?: boolean }) {
         <h2 data-reveal className="h-section lg:col-span-7">
           From sign-up to stage <span className="text-muted">in {word} steps.</span>
         </h2>
-        <p data-reveal className="lead lg:col-span-5 lg:justify-self-end">
-          {current ? feePolicyText(current.fee_npr, current.fee_policy) : 'Every edition runs the same way.'}
-        </p>
       </div>
 
       <ol className="head-gap grid grid-cols-1 overflow-hidden rounded-[calc(28px*var(--rk))] border border-line sm:grid-cols-2 xl:grid-cols-4">

@@ -25,6 +25,10 @@ export default function FaqAdmin() {
       }
     >
       <ErrorLine msg={error || msg} />
+      <p className="mb-4 rounded-xl border border-line bg-bg/40 p-3 text-[13px] text-muted">
+        Tip: write <code className="text-ink">{'{fee}'}</code>, <code className="text-ink">{'{fee_rule}'}</code>, <code className="text-ink">{'{prize_pool}'}</code>, <code className="text-ink">{'{date}'}</code>,{' '}
+        <code className="text-ink">{'{closes}'}</code>, <code className="text-ink">{'{venue}'}</code>, <code className="text-ink">{'{team}'}</code> or <code className="text-ink">{'{grades}'}</code> and the site fills in the current value from Event page → Key details.
+      </p>
       <div className="space-y-4">
         {rows.map((f) => {
           const v = val(f);

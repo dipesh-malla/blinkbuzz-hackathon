@@ -19,7 +19,7 @@ import { scrollToId, useSmoothScroll } from '../hooks/useSmoothScroll';
 import { hasWebGL, useMediaQuery } from '../hooks/usePalette';
 import { settingOn, useSite } from '../lib/store';
 import { SITE_URL, OG_IMAGE, useSeo } from '../lib/seo';
-import { formatDate } from '../lib/data';
+import { fillTokens, formatDate } from '../lib/data';
 
 const SharedCanvas = lazy(() => import('../components/three/SharedCanvas'));
 
@@ -40,7 +40,7 @@ export default function Home() {
           ? [
               {
                 '@type': 'FAQPage',
-                mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } })),
+                mainEntity: faqs.map((f) => ({ '@type': 'Question', name: fillTokens(f.question, current), acceptedAnswer: { '@type': 'Answer', text: fillTokens(f.answer, current) } })),
               },
             ]
           : []),

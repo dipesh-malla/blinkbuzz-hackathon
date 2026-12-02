@@ -1,7 +1,7 @@
 export type EditionStatus = 'planned' | 'upcoming' | 'live' | 'completed';
 
 export type TimelineItem = { date: string; label: string };
-export type Prize = { place: string; reward: string };
+export type Prize = { place: string; reward: string; note?: string };
 export type Winner = { place: string; team: string; project: string };
 
 export type Edition = {
@@ -43,6 +43,7 @@ export type EditionDetails = {
   dateNote?: string;
   hours?: string;
   places?: string;
+  prizePool?: string; // e.g. "NPR 75,000"; empty = not shown
   about?: string;
   disclaimer?: string;
   statFigure?: string;
@@ -51,6 +52,8 @@ export type EditionDetails = {
   statCaveat?: string;
   eligibility?: Txt[];
   challengeTitle?: string;
+  challengeTag?: string; // small label above the heading and in the menu, e.g. "What you'll gain"
+  challengeLabel?: string; // on each card, e.g. "Skill" → "Skill 01"
   challenges?: { name: string; text: string; color: string; visual: string }[];
   /** home-page sections switched off in Admin → Event page */
   hidden?: string[];

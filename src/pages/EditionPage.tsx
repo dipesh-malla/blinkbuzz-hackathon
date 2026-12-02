@@ -157,6 +157,7 @@ export default function EditionPage() {
                 <Fact k="Dates" v={dates} />
                 <Fact k="Team size" v={teamLabel(e.team_min, e.team_max)} />
                 <Fact k="Entry" v={e.fee_npr > 0 ? `${feeLabel(e.fee_npr)} per team` : 'Free'} />
+                {e.details?.prizePool?.trim() && <Fact k="Prize pool" v={e.details.prizePool} />}
                 <div className="flex items-baseline justify-between gap-6 py-3.5">
                   <dt className="text-[14px] text-muted">Registration</dt>
                   <dd className="text-right text-[15px] font-medium">{e.registration_open ? (e.registration_closes ? `Open until ${formatDate(e.registration_closes)}` : 'Open') : 'Closed'}</dd>
@@ -186,17 +187,30 @@ export default function EditionPage() {
               </ol>
               <div data-reveal className="glass h-fit rounded-[calc(26px*var(--rk))] p-6 lg:col-span-5">
                 <h3 className="eyebrow">Prizes</h3>
-                {e.prizes.length ? (
+                {e.details?.prizePool?.trim() && (
+                  <p className="mt-3">
+                    <span className="block text-[13px] text-muted">Total prize pool</span>
+                    <span className="grad-text text-[40px] font-semibold leading-tight tracking-[-0.03em]">{e.details.prizePool}</span>
+                  </p>
+                )}
+                {e.prizes.filter((p) => p.place?.trim()).length ? (
                   <ul className="mt-4 divide-y divide-line">
-                    {e.prizes.map((p) => (
-                      <li key={p.place} className="flex items-baseline justify-between gap-4 py-3">
-                        <span className="text-[15px] text-muted">{p.place}</span>
-                        <span className="text-right text-[18px] font-medium">{p.reward}</span>
-                      </li>
-                    ))}
+                    {e.prizes
+                      .filter((p) => p.place?.trim())
+                      .map((p, i) => (
+                        <li key={i} className="flex items-baseline justify-between gap-4 py-3">
+                          <span className="text-[15px] text-muted">
+                            {p.place}
+                            {p.note?.trim() && <span className="block text-[12.5px]">{p.note}</span>}
+                          </span>
+                          <span className="text-right text-[18px] font-medium">{p.reward}</span>
+                        </li>
+                      ))}
                   </ul>
                 ) : (
-                  <p className="mt-3 text-[15px] text-muted">Prizes are announced together with the industry partner.</p>
+                  <p className="mt-3 text-[15px] text-muted">
+                    {(e.details?.prizeItems ?? []).filter((x) => x.text?.trim()).map((x) => x.text).join(' · ') || 'Prizes are announced soon.'}
+                  </p>
                 )}
               </div>
             </div>

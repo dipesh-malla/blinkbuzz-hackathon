@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Section } from '../components/ui';
 import { useSite } from '../lib/store';
+import { fillTokens } from '../lib/data';
 
 export default function Faq() {
-  const { faqs, contactEmail } = useSite();
+  const { faqs, contactEmail, current } = useSite();
   const [open, setOpen] = useState<string | null>(faqs[0]?.id ?? null);
 
   return (
@@ -32,7 +33,7 @@ export default function Faq() {
                   aria-controls={`faq-${f.id}`}
                   onClick={() => setOpen(isOpen ? null : f.id)}
                 >
-                  <span className="text-[19px] font-medium tracking-[-0.015em]">{f.question}</span>
+                  <span className="text-[19px] font-medium tracking-[-0.015em]">{fillTokens(f.question, current)}</span>
                   <span className="relative h-4 w-4 shrink-0" aria-hidden>
                     <span className="absolute left-0 top-1/2 h-px w-4 bg-accent" />
                     <span className={`absolute left-1/2 top-0 h-4 w-px bg-accent transition-transform duration-300 ${isOpen ? 'scale-y-0' : ''}`} />
@@ -44,7 +45,7 @@ export default function Faq() {
                   style={{ gridTemplateRows: isOpen ? '1fr' : '0fr' }}
                 >
                   <div className="overflow-hidden">
-                    <p className="max-w-[62ch] pb-6 text-[16.5px] leading-[1.7] text-muted">{f.answer}</p>
+                    <p className="max-w-[62ch] pb-6 text-[16.5px] leading-[1.7] text-muted">{fillTokens(f.answer, current)}</p>
                   </div>
                 </div>
               </li>

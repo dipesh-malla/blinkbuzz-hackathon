@@ -132,14 +132,15 @@ export function FactsStrip() {
     ...(has(d.hours) ? ([['clock', 'Length', d.hours!]] as [string, string, string][]) : []),
     ['users', 'Team', teamLabel(e.team_min, e.team_max)],
     ['ticket', 'Entry', e.fee_npr > 0 ? `${feeLabel(e.fee_npr)} / team` : 'Free', e.fee_npr > 0 && (e.fee_policy ?? 'after_selection') === 'after_selection' ? 'paid after selection' : undefined],
+    ...(has(d.prizePool) ? ([['trophy', 'Prize pool', d.prizePool!]] as [string, string, string][]) : []),
     ...(has(d.places) ? ([['seat', 'Places', d.places!]] as [string, string, string][]) : []),
   ];
   return (
     <section id="facts" className="relative z-[2] -mt-6 pb-4">
       <div className="wrap">
-        <dl className={`glass grid grid-cols-2 overflow-hidden rounded-[calc(24px*var(--rk))] sm:grid-cols-3 ${facts.length >= 7 ? 'lg:grid-cols-7' : 'lg:grid-cols-6'}`}>
+        <dl className={`glass grid grid-cols-2 overflow-hidden rounded-[calc(24px*var(--rk))] sm:grid-cols-3 ${facts.length >= 8 ? 'lg:grid-cols-4' : facts.length === 7 ? 'lg:grid-cols-7' : 'lg:grid-cols-6'}`}>
           {facts.map(([icon, k, v, sub]) => (
-            <div key={k} className="border-b border-r border-line px-5 py-4 lg:border-b-0 lg:last:border-r-0">
+            <div key={k} className={`border-b border-r border-line px-5 py-4 ${facts.length >= 8 ? 'lg:[&:nth-child(4n)]:border-r-0 lg:[&:nth-last-child(-n+4)]:border-b-0' : 'lg:border-b-0 lg:last:border-r-0'}`}>
               <dt className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">
                 <Icon name={icon} size={14} className="text-accent" />
                 {k}
@@ -241,7 +242,7 @@ export function WhoCanJoin() {
   if (!e || !items.length) return null;
   return (
     <Section id="who" tag="Who can join">
-      <Head title={e.audience} lead={feePolicyText(e.fee_npr, e.fee_policy)} />
+      <Head title={e.audience} />
       <ul className={`head-gap grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols(items.length)}`}>
         {items.map((t, i) => (
           <IconCard key={i} i={i} icon={iconFor(t)} text={t} />
@@ -257,7 +258,7 @@ export function Challenges() {
   const items = list(d.challenges, 'name');
   if (!items.length) return null;
   return (
-    <Section id="challenges" tag="Challenge areas">
+    <Section id="challenges" tag={has(d.challengeTag) ? d.challengeTag : 'Challenge areas'}>
       <Head title={has(d.challengeTitle) ? d.challengeTitle! : `${items.length} challenge areas.`} lead={d.challengeIntro} />
       <div className="head-gap grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-6">
         {items.map((c, i) => {
@@ -270,7 +271,7 @@ export function Challenges() {
               className={`glass card-lift group relative flex min-h-[260px] flex-col overflow-hidden rounded-[calc(26px*var(--rk))] p-6 md:p-7 ${span} ${items.length % 2 === 1 && i === items.length - 1 ? 'sm:col-span-2' : ''}`}
             >
               <span className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full opacity-25 blur-3xl transition-opacity duration-500 group-hover:opacity-45" style={{ background: color }} aria-hidden />
-              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">Challenge {String(i + 1).padStart(2, '0')}</span>
+              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-muted">{has(d.challengeLabel) ? d.challengeLabel : 'Challenge'} {String(i + 1).padStart(2, '0')}</span>
               <h3 className="mt-2 text-[clamp(24px,2.2vw,30px)] font-medium leading-tight tracking-[-0.03em]" style={{ color, textShadow: `0 0 30px ${color}55` }}>
                 {c.name}
               </h3>
@@ -423,26 +424,82 @@ export function Judging() {
   );
 }
 
-export function Prizes() {
-  const { current: e } = useSite();
-  const d = useDetails();
-  const items = list(d.prizeItems, 'text').map((x) => x.text);
-  const ranked = (e?.prizes ?? []).filter((p) => has(p.place));
-  if (!items.length && !ranked.length) return null;
+/** 1st/2nd/3rd as a podium (2nd · 1st · 3rd), any other prizes as smaller cards after it. */
+function Podium({ ranked }: { ranked: { place: string; reward: string; note?: string }[] }) {
+  const top = ranked.slice(0, 3);
+  const rest = ranked.slice(3);
+  const order = top.length === 3 ? [1, 0, 2] : top.map((_, i) => i);
+  const height = ['md:min-h-[300px]', 'md:min-h-[250px]', 'md:min-h-[220px]'];
   return (
-    <Section id="prizes" tag="Prizes">
-      <Head title="What teams" muted="take home." lead={d.prizeNote} />
-      {ranked.length > 0 && (
-        <div className="head-gap grid grid-cols-1 gap-3 sm:grid-cols-3">
-          {ranked.map((p, i) => (
-            <div key={i} data-reveal={i % 3} className={`glass relative overflow-hidden rounded-[calc(22px*var(--rk))] p-6 ${i === 0 ? 'ring-1 ring-accent/60' : ''}`}>
-              <Icon name={i === 0 ? 'trophy' : 'medal'} size={26} className="text-accent" />
-              <p className="mt-4 font-mono text-[12px] uppercase tracking-[0.08em] text-muted">{p.place}</p>
-              <p className="mt-1 text-[28px] font-medium tracking-[-0.02em]">{p.reward}</p>
+    <>
+      <div className={`head-gap grid grid-cols-1 items-end gap-3 ${top.length === 1 ? 'md:grid-cols-1' : top.length === 2 ? 'md:grid-cols-2' : 'md:grid-cols-3'}`}>
+        {order.map((k) => {
+          const p = top[k];
+          return (
+            <div
+              key={k}
+              data-reveal={k}
+              className={`glass relative flex flex-col justify-end overflow-hidden rounded-[calc(24px*var(--rk))] p-7 ${height[k]} ${k === 0 ? 'ring-1 ring-accent/70 max-md:order-first' : ''}`}
+            >
+              <span className={`pointer-events-none absolute -top-20 left-1/2 h-56 w-56 -translate-x-1/2 rounded-full blur-3xl ${k === 0 ? 'bg-accent opacity-30' : 'bg-accent2 opacity-15'}`} aria-hidden />
+              <span className={`relative grid h-14 w-14 place-items-center rounded-2xl border ${k === 0 ? 'border-accent/60 bg-accent/15 text-accent' : 'border-line bg-bg/60 text-ink/80'}`}>
+                <Icon name={k === 0 ? 'trophy' : 'medal'} size={26} />
+              </span>
+              <p className="relative mt-6 font-mono text-[12px] uppercase tracking-[0.1em] text-muted">{p.place}</p>
+              <p className={`relative mt-1 font-semibold tracking-[-0.03em] ${k === 0 ? 'grad-text text-[clamp(36px,3.6vw,52px)]' : 'text-[clamp(28px,2.6vw,38px)]'}`}>{p.reward}</p>
+              {p.note?.trim() && <p className="relative mt-2 text-[14px] text-muted">{p.note}</p>}
+            </div>
+          );
+        })}
+      </div>
+      {rest.length > 0 && (
+        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {rest.map((p, i) => (
+            <div key={i} data-reveal={i % 4} className="glass rounded-[calc(22px*var(--rk))] p-5">
+              <Icon name="star" className="text-accent" />
+              <p className="mt-3 font-mono text-[11px] uppercase tracking-[0.08em] text-muted">{p.place}</p>
+              <p className="mt-1 text-[22px] font-medium tracking-[-0.02em]">{p.reward}</p>
+              {p.note?.trim() && <p className="mt-1 text-[13.5px] text-muted">{p.note}</p>}
             </div>
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+export function Prizes() {
+  const { current: e } = useSite();
+  const d = useDetails();
+  const items = list(d.prizeItems, 'text').map((x) => x.text);
+  const ranked = (e?.prizes ?? []).filter((p) => has(p.place) && has(p.reward));
+  const pool = d.prizePool?.trim();
+  if (!items.length && !ranked.length && !pool) return null;
+  return (
+    <Section id="prizes" tag="Prizes">
+      <div className="grid grid-cols-1 items-end gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <h2 data-reveal className="h-section">
+            What teams <span className="text-muted">take home.</span>
+          </h2>
+          {d.prizeNote && (
+            <p data-reveal className="lead mt-5 max-w-[52ch]">
+              {d.prizeNote}
+            </p>
+          )}
+        </div>
+        {pool && (
+          <div data-reveal className="glass relative overflow-hidden rounded-[calc(24px*var(--rk))] p-6 lg:col-span-5">
+            <span className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-accent opacity-25 blur-3xl" aria-hidden />
+            <p className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.1em] text-muted">
+              <Icon name="cash" size={16} className="text-accent" />
+              Total prize pool
+            </p>
+            <p className="grad-text mt-2 text-[clamp(40px,4.4vw,64px)] font-semibold leading-none tracking-[-0.04em]">{pool}</p>
+          </div>
+        )}
+      </div>
+      {ranked.length > 0 && <Podium ranked={ranked} />}
       {items.length > 0 && (
         <ul className={`${ranked.length ? 'mt-3' : 'head-gap'} grid grid-cols-1 gap-3 sm:grid-cols-2 ${cols(items.length)}`}>
           {items.map((t, i) => (
@@ -650,7 +707,7 @@ export function Contact() {
 export const HOME_SECTIONS: { id: string; label: string; hint?: string }[] = [
   { id: 'facts', label: 'Facts strip', hint: 'date, place, fee… under the banner' },
   { id: 'about', label: 'About & why it matters' },
-  { id: 'challenges', label: 'Challenge areas' },
+  { id: 'challenges', label: 'Challenge / skills cards' },
   { id: 'who', label: 'Who can join' },
   { id: 'tracks', label: 'Tracks (AI, FinTech…)', hint: 'the cards; the 3D brain in the banner always shows them' },
   { id: 'how', label: 'How it works' },
