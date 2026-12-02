@@ -18,12 +18,12 @@ const ICONS: Record<string, React.ReactNode> = {
 const ORDER = ['think', 'idea', 'team', 'test', 'pitch', 'time'];
 const iconFor = (name: string, i: number) => {
   const t = name.toLowerCase();
-  if (/critic|think|analy|question/.test(t)) return 'think';
-  if (/test|research|user|prototype/.test(t)) return 'test';
-  if (/creat|solution|idea|innovat|solv/.test(t)) return 'idea';
-  if (/team|together|collab|people/.test(t)) return 'team';
+  if (/pressure|deadline|deliver|time/.test(t)) return 'time';
   if (/pitch|present|communicat|speak|story/.test(t)) return 'pitch';
-  if (/pressure|time|deadline|deliver/.test(t)) return 'time';
+  if (/test|research|user|prototype/.test(t)) return 'test';
+  if (/critic|think|analy|question/.test(t)) return 'think';
+  if (/team|together|collab|people/.test(t)) return 'team';
+  if (/creat|solution|idea|innovat|solv/.test(t)) return 'idea';
   return ORDER[i % ORDER.length];
 };
 

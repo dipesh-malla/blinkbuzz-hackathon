@@ -1137,3 +1137,21 @@ html.lenis body {
   .wj-card { top: 50%; bottom: auto; transform: translateY(-50%); padding: 8px 2.1%; display: block; }
   .wj-card li { padding: clamp(16px, 1.5vw, 24px) 0; }
 }
+
+/* How it works → What you'll gain: one continuous scene. The skyline stays crisp and sinks into a sage "ground" instead of ending on a hard line */
+.hw-foot { overflow: hidden; }
+.hw-foot img { -webkit-mask-image: linear-gradient(90deg, #000 62%, transparent 92%), linear-gradient(180deg, transparent 0%, #000 22%); -webkit-mask-composite: source-in; mask-image: linear-gradient(90deg, #000 62%, transparent 92%), linear-gradient(180deg, transparent 0%, #000 22%); mask-composite: intersect; filter: contrast(1.12) saturate(1.05); opacity: 1; }
+.hw-foot::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 55%; background: linear-gradient(180deg, rgba(221, 232, 221, 0) 0%, rgba(221, 232, 221, .85) 70%, #dde8dd 100%); z-index: 1; pointer-events: none; }
+.hw-wave, .hw-wave2 { z-index: 2; }
+/* the skills section starts on the same sage with no seam */
+#how + #challenges { padding-top: clamp(40px, 5vh, 70px); }
+
+/* What you'll gain: soft 3D icon tiles (one family: raised tile, forest line icon, orange glow) */
+.gn-ic { position: relative; width: 66px; height: 66px; border-radius: 20px; color: var(--c-forest);
+  background: linear-gradient(150deg, #ffffff 0%, #f4f2e9 55%, #ebe6d6 100%);
+  box-shadow: inset 0 1px 0 #fff, inset 0 -4px 0 rgba(23, 56, 43, .07), 0 14px 24px -12px rgba(11, 25, 19, .35), 0 2px 4px rgba(11, 25, 19, .06);
+  transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), box-shadow .3s; }
+.gn-ic::before { content: ''; position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -16px 0 0 -14px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffd2a6, #ffad66 60%, rgba(255, 133, 27, .55)); opacity: .55; }
+.gn-ic svg { position: relative; width: 30px; height: 30px; stroke-width: 1.8; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)); }
+.gn-card:hover .gn-ic { transform: translateY(-4px) rotate(-6deg); box-shadow: inset 0 1px 0 #fff, inset 0 -4px 0 rgba(23, 56, 43, .07), 0 22px 30px -14px rgba(11, 25, 19, .45); }
+@media (prefers-reduced-motion: reduce) { .gn-ic { transition: none; } }
