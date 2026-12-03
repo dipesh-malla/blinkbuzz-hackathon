@@ -274,7 +274,7 @@ export default function EventPageAdmin() {
 
       <Block title="About and why it matters" shown={has(d.about) || has(d.statFigure)} {...block('about')}>
         {text('about', 'About the event (a blank line starts a new paragraph)', { area: 6 })}
-        {text('disclaimer', 'Note under About (e.g. NIRX is not a mental health service…)', { area: 2 })}
+        {text('disclaimer', 'Note under About (e.g. Prayogya is not a mental health service…)', { area: 2 })}
         {text('statFigure', 'Key figure (e.g. 11.6%)')}
         {text('statSource', 'Source of the figure')}
         {text('statText', 'What the figure means', { area: 2 })}

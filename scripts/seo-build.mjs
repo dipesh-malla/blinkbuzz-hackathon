@@ -37,18 +37,21 @@ if (url && key) {
 }
 
 // The site name is set in Admin → Brand; use it in the static pages too.
-let brand = 'BlinkBuzz';
+let brand = 'Prayogya';
 if (url && key) {
   try {
     const r = await fetch(`${url}/rest/v1/settings?select=value&key=eq.brand`, { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15000) });
     const rows = r.ok ? await r.json() : [];
-    if (rows[0]?.value?.trim()) brand = rows[0].value.trim();
+    const v = rows[0]?.value?.trim();
+    // the event name from Admin → Brand; ALL-CAPS logo text reads better as a title in search results
+    if (v) brand = v === v.toUpperCase() ? v.charAt(0) + v.slice(1).toLowerCase() : v;
   } catch {
     /* keep the default */
   }
 }
-if (brand !== 'BlinkBuzz') {
-  html = html.replace(/BlinkBuzz Hackathon/g, brand).replace(/BlinkBuzz/g, brand);
+// only the event name follows the admin; the organiser (Blink Buzz Creation) stays as written
+if (brand !== 'Prayogya') {
+  html = html.replace(/Prayogya/g, brand);
   writeFileSync('dist/index.html', html);
 }
 

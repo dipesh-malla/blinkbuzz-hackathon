@@ -3,12 +3,12 @@
 //  overrides these at runtime.
 // ─────────────────────────────────────────────────────────────
 export const site = {
-  brand: 'BlinkBuzz',
+  brand: 'Prayogya',
   company: 'BlinkBuzz',
-  seriesName: 'BlinkBuzz Hackathon',
+  seriesName: 'Prayogya Hackathon',
   headline: 'Where Nepal’s next ideas get wired.',
   tagline:
-    'A hackathon series by BlinkBuzz. Every edition, one real industry brings one real problem, and teams spend the day building answers to it.',
+    'A one-day hackathon for students in Nepal, organised by Blink Buzz Creation.',
   palette: 'blinkbuzz',
   contactEmail: 'hello@blinkbuzz.example',
   sponsorEmail: 'partners@blinkbuzz.example',

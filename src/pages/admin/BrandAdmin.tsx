@@ -77,7 +77,7 @@ export default function BrandAdmin() {
             <ErrorLine msg={err} />
             <label className="block">
               <span className="label">Site / hackathon name</span>
-              <input className="field" value={name} maxLength={24} placeholder="e.g. NIRX" onChange={(e) => setName(e.target.value)} />
+              <input className="field" value={name} maxLength={24} placeholder="e.g. Prayogya" onChange={(e) => setName(e.target.value)} />
               <span className="mt-1.5 block text-[12.5px] text-muted">Used in the menu, footer, form titles, emails, the browser tab and search results.</span>
             </label>
 
