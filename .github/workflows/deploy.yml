@@ -28,7 +28,7 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
-          # Served at https://www.blinkbuzz.com.np/ (custom domain, so the site lives at the root).
+          # Served at https://prayogya.blinkbuzz.com.np/ (custom domain, so the site lives at the root).
           # Only if you ever go back to https://dipesh-malla.github.io/blinkbuzz-hackathon/, set this to /blinkbuzz-hackathon/
           VITE_BASE: /
       - uses: actions/upload-pages-artifact@v3

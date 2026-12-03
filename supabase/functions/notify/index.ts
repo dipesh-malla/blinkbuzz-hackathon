@@ -26,7 +26,7 @@ const cors = {
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-const SITE = 'https://www.blinkbuzz.com.np';
+const SITE = 'https://prayogya.blinkbuzz.com.np';
 
 const table = (rows: [string, unknown][]) =>
   `<table style="border-collapse:collapse">${rows

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 /** Public address of the site; used for canonical links, share cards and structured data. */
-export const SITE_URL = ((import.meta.env.VITE_SITE_URL as string | undefined) || 'https://www.blinkbuzz.com.np').replace(/\/$/, '');
+export const SITE_URL = ((import.meta.env.VITE_SITE_URL as string | undefined) || 'https://prayogya.blinkbuzz.com.np').replace(/\/$/, '');
 export const OG_IMAGE = `${SITE_URL}/og-image.png`;
 
 type Seo = {

@@ -8,7 +8,7 @@
 // Editions come from Supabase when the keys are set (as in the GitHub Action), else the demo list.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
-const SITE = (process.env.VITE_SITE_URL || 'https://www.blinkbuzz.com.np').replace(/\/$/, '');
+const SITE = (process.env.VITE_SITE_URL || 'https://prayogya.blinkbuzz.com.np').replace(/\/$/, '');
 const base = (process.env.VITE_BASE || '/').replace(/\/?$/, '/');
 let html = readFileSync('dist/index.html', 'utf8');
 
