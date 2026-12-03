@@ -190,6 +190,7 @@ export type Settings = {
   sponsorEmail?: string;
   theme?: string; // JSON, see src/config/theme.ts
   logoUrl?: string; // optional uploaded logo mark
+  iconUrl?: string; // optional browser-tab icon (square); falls back to the logo
   logoHasName?: string; // 'true' when the uploaded logo already contains the name (text is hidden)
   savedPalettes?: string;
   // home page display (Admin → Settings / Sponsors); strings because settings are key/value text

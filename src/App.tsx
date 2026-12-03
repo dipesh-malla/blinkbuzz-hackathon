@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import Home from './pages/Home';
 import NotFound from './pages/NotFound';
+import { useFavicon } from './hooks/useFavicon';
 import { PageSkeleton } from './components/Skeleton';
 
 // pages other than the home page download only when someone opens them
@@ -17,6 +18,7 @@ function ScrollToTop() {
 }
 
 export default function App() {
+  useFavicon();
   return (
     <>
       <ScrollToTop />

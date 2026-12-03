@@ -13,6 +13,8 @@ export default function BrandAdmin() {
   const [name, setName] = useState('');
   const [logo, setLogo] = useState('');
   const [hasName, setHasName] = useState(false);
+  const [icon, setIcon] = useState('');
+  const [iconUp, setIconUp] = useState(false);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -22,16 +24,17 @@ export default function BrandAdmin() {
     setName(settings.brand ?? site.brand);
     setLogo(settings.logoUrl ?? '');
     setHasName(settings.logoHasName === 'true');
-  }, [settings.brand, settings.logoUrl, settings.logoHasName]);
+    setIcon(settings.iconUrl ?? '');
+  }, [settings.brand, settings.logoUrl, settings.logoHasName, settings.iconUrl]);
 
-  const dirty = name !== (settings.brand ?? site.brand) || logo !== (settings.logoUrl ?? '') || hasName !== (settings.logoHasName === 'true');
+  const dirty = name !== (settings.brand ?? site.brand) || logo !== (settings.logoUrl ?? '') || hasName !== (settings.logoHasName === 'true') || icon !== (settings.iconUrl ?? '');
 
   const save = async () => {
     if (name.trim().length < 2) return setErr('The name needs at least 2 characters.');
     setBusy(true);
     setErr(null);
     try {
-      await saveSettings({ brand: name.trim(), logoUrl: logo, logoHasName: String(hasName && !!logo) });
+      await saveSettings({ brand: name.trim(), logoUrl: logo, logoHasName: String(hasName && !!logo), iconUrl: icon });
       setOk(true);
       reload();
       setTimeout(() => setOk(false), 3000);
@@ -119,6 +122,46 @@ export default function BrandAdmin() {
                 </div>
               </div>
               <p className="mt-1.5 text-[12.5px] text-muted">PNG or SVG with a transparent background works best. Square icons and wide logos both work.</p>
+            </div>
+
+            <div>
+              <span className="label">Browser tab icon</span>
+              <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-line bg-bg/40 p-4">
+                <div className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg border border-line bg-bg">
+                  {icon ? <img src={icon} alt="" className="max-h-full max-w-full object-contain p-1" /> : <span className="text-[10px] text-muted">Built-in</span>}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <label className="btn btn-ghost h-10 cursor-pointer px-4 text-[13px]">
+                    {iconUp ? 'Uploading…' : icon ? 'Replace icon' : 'Upload tab icon'}
+                    <input
+                      type="file"
+                      accept="image/png,image/svg+xml,image/webp"
+                      className="sr-only"
+                      disabled={iconUp}
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!f) return;
+                        setIconUp(true);
+                        setErr(null);
+                        try {
+                          setIcon(await uploadFile(await shrinkImage(f, 256), 'brand'));
+                        } catch (x) {
+                          setErr((x as Error).message);
+                        } finally {
+                          setIconUp(false);
+                        }
+                      }}
+                    />
+                  </label>
+                  {icon && (
+                    <button type="button" className="btn btn-ghost h-10 px-4 text-[13px]" onClick={() => setIcon('')}>
+                      Use the built-in icon
+                    </button>
+                  )}
+                </div>
+              </div>
+              <p className="mt-1.5 text-[12.5px] text-muted">The small picture in the browser tab. Use a square symbol without text (empty = the built-in Prayogya bulb icon).</p>
             </div>
 
             <div className={`rounded-xl border border-line bg-bg/40 p-4 ${logo ? '' : 'opacity-50'}`}>
