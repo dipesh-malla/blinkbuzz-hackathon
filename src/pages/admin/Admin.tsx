@@ -62,13 +62,52 @@ export default function Admin() {
       setChecking(false);
       return;
     }
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+    supabase.auth.getSession().then(async ({ data }) => {
+      // a saved login older than the limits is not reused: sign in again
+      const why = data.session ? sessionExpired() : null;
+      if (why) {
+        await supabase!.auth.signOut();
+        clearSessionClock();
+        sessionStorage.setItem(SIGNED_OUT_NOTE, why);
+        setSession(null);
+      } else setSession(data.session);
       setChecking(false);
     });
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
     return () => data.subscription.unsubscribe();
   }, []);
+
+  // while signed in: note activity, and sign out after 30 idle minutes or 8 hours since login
+  useEffect(() => {
+    if (!supabase || !session) return;
+    let last = 0;
+    const touch = () => {
+      const now = Date.now();
+      if (now - last > 15000) {
+        last = now;
+        localStorage.setItem(LAST_ACTIVE, String(now));
+      }
+    };
+    touch();
+    const evs = ['pointerdown', 'keydown', 'scroll', 'mousemove', 'touchstart'] as const;
+    evs.forEach((ev) => window.addEventListener(ev, touch, { passive: true }));
+    const check = async () => {
+      const why = sessionExpired();
+      if (why) {
+        await supabase!.auth.signOut();
+        clearSessionClock();
+        sessionStorage.setItem(SIGNED_OUT_NOTE, why);
+      }
+    };
+    const t = window.setInterval(check, 30000);
+    const onVis = () => document.visibilityState === 'visible' && check();
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      evs.forEach((ev) => window.removeEventListener(ev, touch));
+      window.clearInterval(t);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [session]);
 
   useEffect(() => {
     if (!supabase || !session) {
@@ -105,7 +144,10 @@ export default function Admin() {
   if (checking) return <Shell><div className="wrap py-16 text-muted">Checking session…</div></Shell>;
   if (!session) return <Shell><Login /></Shell>;
 
-  const signOut = () => supabase!.auth.signOut();
+  const signOut = () => {
+    clearSessionClock();
+    return supabase!.auth.signOut();
+  };
 
   if (isAdmin === false)
     return (
@@ -142,12 +184,40 @@ export default function Admin() {
   );
 }
 
+/* ── admin session limits: a login lasts at most 8 hours, and ends after 30 minutes without activity ── */
+const MAX_SESSION_MS = 8 * 60 * 60 * 1000;
+const IDLE_MS = 30 * 60 * 1000;
+const LOGIN_AT = 'pr-admin-login-at';
+const LAST_ACTIVE = 'pr-admin-last-active';
+const SIGNED_OUT_NOTE = 'pr-admin-signed-out';
+function startSessionClock() {
+  const now = String(Date.now());
+  localStorage.setItem(LOGIN_AT, now);
+  localStorage.setItem(LAST_ACTIVE, now);
+  sessionStorage.removeItem(SIGNED_OUT_NOTE);
+}
+function clearSessionClock() {
+  localStorage.removeItem(LOGIN_AT);
+  localStorage.removeItem(LAST_ACTIVE);
+}
+/** Why the saved login can't be used any more, or null if it still can. */
+function sessionExpired(): string | null {
+  const now = Date.now();
+  const at = Number(localStorage.getItem(LOGIN_AT) || 0);
+  const active = Number(localStorage.getItem(LAST_ACTIVE) || at);
+  if (!at) return 'For security, please sign in again.';
+  if (now - at > MAX_SESSION_MS) return 'You were signed out after 8 hours. Sign in again to continue.';
+  if (now - active > IDLE_MS) return 'You were signed out after 30 minutes without activity. Sign in again to continue.';
+  return null;
+}
+
 function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [note] = useState(() => sessionStorage.getItem(SIGNED_OUT_NOTE));
   return (
     <div className="wrap grid min-h-[70svh] place-items-center">
       <form
@@ -158,10 +228,12 @@ function Login() {
           setErr(null);
           const { error } = await supabase!.auth.signInWithPassword({ email, password });
           if (error) setErr(error.message);
+          else startSessionClock();
           setBusy(false);
         }}
       >
         <h1 className="text-[28px] font-medium tracking-[-0.02em]">Organiser login</h1>
+        {note && <p className="rounded-xl border border-line bg-surface px-4 py-3 text-[13.5px] text-muted">{note}</p>}
         <label className="block">
           <span className="label">Email</span>
           <input className="field" type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="username" required />

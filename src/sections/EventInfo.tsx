@@ -587,10 +587,14 @@ export function Prizes() {
   const items = list(d.prizeItems, 'text').map((x) => x.text);
   const ranked = (e?.prizes ?? []).filter((p) => has(p.place) && has(p.reward));
   const pool = d.prizePool?.trim();
-  const cards = [
-    ...ranked.map((p) => ({ title: p.place, big: p.reward, note: p.note, kind: 'trophy' })),
-    ...items.map((t) => ({ title: t, big: '', note: '', kind: prizeKind(t) })),
-  ];
+  // the prize money (Admin → Prizes) is listed on the cash card instead of a picture
+  type Card = { title: string; big: string; note: string; kind: string; money?: typeof ranked };
+  const cards: Card[] = items.map((t) => ({ title: t, big: '', note: '', kind: prizeKind(t) }));
+  if (ranked.length) {
+    const cash = cards.find((c) => c.kind === 'cash');
+    if (cash) cash.money = ranked;
+    else cards.unshift({ title: 'Cash prizes', big: '', note: '', kind: 'cash', money: ranked });
+  }
   if (!cards.length && !pool) return null;
   const n = cards.length;
   return (
@@ -629,7 +633,7 @@ export function Prizes() {
                   ['--i' as string]: i,
                   ['--rot' as string]: focus === i ? '0deg' : TILTS[i % TILTS.length],
                   ['--dx' as string]: `${push}px`,
-                  zIndex: focus === i ? 50 : focus === null ? i + 1 : 20 - Math.abs(dist),
+                  zIndex: focus === i ? 50 : focus === null ? (c.money ? n + 1 : i + 1) : 20 - Math.abs(dist),
                   background: TILE_BG[c.kind] ?? TILE_BG.star,
                 }}
                 onMouseEnter={() => setFocus(i)}
@@ -637,9 +641,20 @@ export function Prizes() {
                 onClick={() => setFocus(i)}
               >
                 <span className={`pz-num ${c.kind === 'cert' ? 'is-dark' : ''}`}>{String(i + 1).padStart(2, '0')}</span>
-                <div className="pz-art">
-                  <PrizeArt kind={c.kind} />
-                </div>
+                {c.money ? (
+                  <ul className="pz-money" aria-label="Prize money">
+                    {c.money.map((p, k) => (
+                      <li key={k} className={k === 0 ? 'is-top' : ''}>
+                        <span>{p.place}</span>
+                        <b>{p.reward}</b>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="pz-art">
+                    <PrizeArt kind={c.kind} />
+                  </div>
+                )}
                 <div className="pz-cap">
                   {c.big && <b className="pz-amt">{c.big}</b>}
                   <span className="pz-cap-t">
