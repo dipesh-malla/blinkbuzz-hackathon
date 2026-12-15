@@ -26,7 +26,7 @@ export default function HowItWorks({ waveTo }: { gl?: boolean; waveTo?: string }
   const team = current ? teamLabel(current.team_min, current.team_max).replace(' members', '') : '3–4';
   const custom = (d.steps ?? []).filter((s) => s.title?.trim());
   const fallback = [
-    { title: 'Register', text: `Apply as a team of ${team} or on your own.` },
+    { title: 'Register', text: `Register your team of ${team}. Individual applications aren’t accepted.` },
     { title: 'Get confirmed', text: 'Selected teams receive a confirmation.' },
     { title: 'Build', text: 'Explore the challenge with mentors in the room.' },
     { title: 'Showcase', text: 'Present your solution to the judges.' },

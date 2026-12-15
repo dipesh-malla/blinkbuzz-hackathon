@@ -178,7 +178,7 @@ insert into public.faqs (question, answer, sort)
 select * from (values
   ('Who can take part?', 'Each edition sets its own audience. Edition 01 is for high school students from any stream; later editions can open to university students and young professionals, each with its own industry problem.', 1),
   ('Do I need to know how to code?', 'One person on the team who can build is enough. Research, design and the final pitch matter as much as the code.', 2),
-  ('How big is a team?', 'Team size is shown in the edition details and on the form. You can register as a team, and we help solo students find one.', 3),
+  ('How big is a team?', 'Team size is shown in the edition details and on the form. Every student registers as part of a team; individual applications aren''t accepted.', 3),
   ('When do we see the problem?', 'The industry and the problem statement are revealed on the date in the timeline, so every team starts from the same point.', 4),
   ('What should we bring?', 'A charged laptop per team, chargers and your student ID. Food, water, power and Wi-Fi are on us.', 5),
   ('Why is a guardian contact needed?', 'Most school and +2 students are under 18, so we ask for a parent or guardian who agrees to your participation and can be reached on the day.', 6)
@@ -358,5 +358,5 @@ alter table public.editions add column if not exists details jsonb not null defa
 
 -- ── Solo applicants and admin "form a team" ──
 alter table public.registrations drop constraint if exists registrations_team_type_check;
-alter table public.registrations add constraint registrations_team_type_check check (team_type in ('school', 'independent', 'solo'));
--- public.form_team(p_ids uuid[], p_name text): see migration solo_applicants_form_team (admin only; merges solo rows into one independent team)
+alter table public.registrations add constraint registrations_team_type_check check (team_type in ('school', 'independent'));
+-- individual (solo) applications were removed: every registration is a full team

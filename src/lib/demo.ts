@@ -120,7 +120,7 @@ export const demoFaqs: Faq[] = [
     id: 'f3',
     question: 'How big is a team?',
     answer:
-      'Team size is shown in the edition details above and on the form. You can register as a team, and we help people who come alone find one.',
+      'Team size is shown in the edition details above and on the form. Every student registers as part of a team; individual applications aren’t accepted.',
     sort: 3,
   },
   {

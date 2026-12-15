@@ -161,7 +161,7 @@ export type Registration = {
   id?: string;
   edition_id: string;
   team_name: string;
-  team_type?: TeamType | 'solo';
+  team_type?: TeamType;
   school: string | null; // school teams: the school's name
   district?: string | null; // older registrations only
   school_address?: string | null;
