@@ -31,6 +31,11 @@ jobs:
           # Served at https://prayogya.blinkbuzz.com.np/ (custom domain, so the site lives at the root).
           # Only if you ever go back to https://dipesh-malla.github.io/blinkbuzz-hackathon/, set this to /blinkbuzz-hackathon/
           VITE_BASE: /
+      - name: Make /register work on GitHub Pages
+        run: |
+          mkdir -p dist/register
+          cp dist/index.html dist/register/index.html
+          cp dist/index.html dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
